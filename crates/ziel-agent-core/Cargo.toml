@@ -1,0 +1,19 @@
+[package]
+name = "ziel-agent-core"
+version = "0.1.0"
+edition = "2024"
+description = "A host-neutral streaming agent for OpenAI-compatible endpoints"
+
+[dependencies]
+futures = "0.3"
+rig = { version = "=0.47.1", default-features = false, features = [
+    "agent",
+    "derive",
+    "reqwest",
+    "rustls",
+] }
+serde_json = "1"
+url = "2.5"
+
+[target.'cfg(target_arch = "wasm32")'.dev-dependencies]
+wasm-bindgen-test = "0.3"

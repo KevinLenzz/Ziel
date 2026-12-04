@@ -1,0 +1,14 @@
+[package]
+name = "egui-notify"
+version = "0.24.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/ItsEthra/egui-notify"
+description = "Simple notifications library for egui"
+authors = ["ItsEthra"]
+
+[dependencies]
+egui = { version = "0.37", default-features = false }
+
+[lints.rust]
+unsafe_code = "forbid"
