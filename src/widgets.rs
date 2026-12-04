@@ -36,16 +36,19 @@ pub(crate) fn labeled_row<R>(
 /// the field text are centered on the same axis; using `ui.horizontal` directly
 /// makes the editor text sit several points below the label.
 ///
-/// The closure may add any field (usually `TextEdit`, also `ComboBox`) and its
-/// return value is forwarded, so callers can still use `.changed()`.
+/// The closure receives the label's [`egui::Id`] so it can call
+/// [`egui::Response::labelled_by`] on the field. That wires the visible label to
+/// the editable control in the accessibility tree instead of leaving an
+/// unnamed text input. The closure's return value is forwarded, so callers can
+/// still use `.changed()`.
 pub(crate) fn labeled_input<R>(
     ui: &mut egui::Ui,
     label: impl Into<egui::WidgetText>,
-    add_input: impl FnOnce(&mut egui::Ui) -> R,
+    add_input: impl FnOnce(&mut egui::Ui, egui::Id) -> R,
 ) -> R {
     labeled_row(ui, button_row_height(ui), |ui| {
-        ui.label(label);
-        add_input(ui)
+        let label = ui.label(label);
+        add_input(ui, label.id)
     })
 }
 
@@ -69,8 +72,10 @@ mod tests {
             },
             |ui| {
                 crate::roomy_style(ui.style_mut(), 1.);
-                let changed = labeled_input(ui, "Label", |ui| {
-                    ui.add(egui::TextEdit::singleline(&mut value)).changed()
+                let changed = labeled_input(ui, "Label", |ui, label_id| {
+                    let field = ui.add(egui::TextEdit::singleline(&mut value));
+                    let field = field.labelled_by(label_id);
+                    field.changed()
                 });
                 assert!(!changed, "a fresh input reports no change");
             },

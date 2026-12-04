@@ -144,6 +144,7 @@ pub(super) fn show(
                             .desired_width(f32::INFINITY)
                             .desired_rows(2),
                     );
+                    let input = input.accessible_name(i18n::t(lang, Key::QueueEdit));
                     clipboard::edit_menu(&input, art.scale);
                     // Focus once, when the editor opens; a later frame must not
                     // steal focus back from the composer.

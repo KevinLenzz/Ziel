@@ -58,6 +58,10 @@ pub(crate) fn overlay_galley(
         ui.skip_ahead_auto_ids(1);
         ui.interact(hit_rect, id, sense)
     };
+    // The selectable glyphs are painted from a texture; expose the source text
+    // so assistive clients can read diagrams/formulas instead of an unnamed
+    // selection widget.
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, galley.text()));
     let highlight = ui.style().visuals.selection.bg_fill;
     let previous_stroke = ui.style().visuals.selection.stroke;
     let previous_fill = ui.style().visuals.selection.bg_fill;

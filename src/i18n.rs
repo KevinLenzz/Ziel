@@ -455,6 +455,13 @@ pub(crate) enum Key {
     DesktopNotFound,
     #[cfg(target_arch = "wasm32")]
     DesktopUnavailable,
+    A11ySearch,
+    A11yComposer,
+    A11yQuestion,
+    A11yAnswer,
+    A11yCodeBlock,
+    A11yGenerating,
+    A11yShowSidebar,
     #[cfg(target_arch = "wasm32")]
     A11yPaneTree,
     #[cfg(target_arch = "wasm32")]
@@ -1549,6 +1556,20 @@ pub(crate) fn t(lang: Lang, key: Key) -> &'static str {
         (DesktopUnavailable, En) => {
             "The browser build cannot start local processes; the desktop tool is available only in the native app."
         }
+        (A11ySearch, Zh) => "搜索会话",
+        (A11ySearch, En) => "Search sessions",
+        (A11yComposer, Zh) => "消息输入框",
+        (A11yComposer, En) => "Message input",
+        (A11yQuestion, Zh) => "用户问题",
+        (A11yQuestion, En) => "User question",
+        (A11yAnswer, Zh) => "AI 回复",
+        (A11yAnswer, En) => "AI answer",
+        (A11yCodeBlock, Zh) => "代码块",
+        (A11yCodeBlock, En) => "Code block",
+        (A11yGenerating, Zh) => "正在生成回复",
+        (A11yGenerating, En) => "Generating reply",
+        (A11yShowSidebar, Zh) => "展开侧边栏",
+        (A11yShowSidebar, En) => "Show sidebar",
         // Browser accessibility landmark for the dock's ARIA tree.
         #[cfg(target_arch = "wasm32")]
         (A11yPaneTree, Zh) => "分屏与标签页",

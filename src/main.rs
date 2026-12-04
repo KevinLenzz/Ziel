@@ -1,3 +1,4 @@
+mod a11y;
 #[cfg(target_arch = "wasm32")]
 mod a11y_web;
 mod adapter;
@@ -219,6 +220,7 @@ fn roomy_style(style: &mut egui::Style, scale: f32) {
     // The style we inherited carries that setting in its Body size.
     let font_scale = theme::font_scale_from_style(style);
     theme::text_styles(style, font_scale);
+    theme::quiet_debug_overlays(style);
 }
 
 fn show_menu<R>(
@@ -488,7 +490,8 @@ impl Art<'_> {
         );
         self.icon_feedback(ui.painter(), &response, rect);
         self.paint_icon(ui.painter(), icon, rect);
-        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tip));
+        response
+            .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, response.enabled(), tip));
         response
             .on_hover_cursor(egui::CursorIcon::PointingHand)
             .on_hover_text(tip)
@@ -506,7 +509,9 @@ impl Art<'_> {
                 ui.allocate_exact_size(Vec2::splat(size * self.scale), Sense::click());
             self.icon_feedback(ui.painter(), &response, rect);
             self.paint_icon(ui.painter(), icon, rect);
-            response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tip));
+            response.widget_info(|| {
+                egui::WidgetInfo::labeled(egui::Role::Button, response.enabled(), tip)
+            });
             response
                 .on_hover_cursor(egui::CursorIcon::PointingHand)
                 .on_hover_text(tip)
@@ -1017,6 +1022,11 @@ struct Harness {
     /// A view requested from settings or inside a pane; the dock is
     /// borrowed out while panes draw, so the split runs after `put_dock`.
     pending_view: Option<PaneContent>,
+    /// Tabs whose close was requested during this draw. Cleanup runs after the
+    /// dock is put back so the "last tab showing this view" check sees the
+    /// final tree, matching `harness_pane` close semantics. Populated only on
+    /// actual close events; no per-frame layout diff is needed.
+    pending_dock_closes: Vec<(u64, PaneContent)>,
     keymap: keymap::Keymap,
     focus_composer: bool,
     /// A secondary click captured at frame start. The tree widget consumes pointer
@@ -1167,6 +1177,14 @@ impl Harness {
         theme::apply_ui_font_size(ctx, book.font_size);
         let keymap = keymap::Keymap::from_records(&book.keybindings);
         let math_warmup = MathWarmup::new(&book);
+        // Toasts keep a fixed shadow for their lifetime, so take the color from
+        // the theme that is active when the app opens.
+        let toast_shadow = egui::epaint::Shadow {
+            offset: [4, 4],
+            blur: 0,
+            spread: 0,
+            color: theme_kind.palette().shadow,
+        };
         let mut harness = Self {
             #[cfg(not(target_arch = "wasm32"))]
             fonts,
@@ -1216,7 +1234,9 @@ impl Harness {
                 .with_margin(Vec2::new(18., 18.))
                 .with_spacing(8.)
                 .with_padding(Vec2::new(12., 9.))
-                .with_max_width(460.),
+                .with_max_width(460.)
+                // Same hard offset block the app uses for its own floating cards.
+                .with_shadow(toast_shadow),
             toast_textures: icons::ToastTextures::new(ctx),
             saved_image: None,
             md_cache: CommonMarkCache::default(),
@@ -1231,6 +1251,7 @@ impl Harness {
             focus_prompt_editor: None,
             layout_dirty: None,
             pending_view: None,
+            pending_dock_closes: Vec::new(),
             keymap,
             focus_composer: false,
             tree_context_click: None,
@@ -1480,7 +1501,8 @@ impl Harness {
                     ui.add(art.widget_icon("search"));
                     egui::Frame::NONE
                         .fill(art.colors.paper)
-                        .corner_radius(9)
+                        .stroke(egui::Stroke::new(2. * art.scale, art.colors.ink))
+                        .corner_radius(0)
                         .inner_margin(egui::Margin::symmetric(6, 2))
                         .show(ui, |ui| {
                             ui.with_layout(
@@ -1504,6 +1526,10 @@ impl Harness {
                                                     .color(art.colors.muted),
                                             ),
                                     );
+                                    let search = search.accessible_name(crate::i18n::t(
+                                        self.book.language,
+                                        Key::A11ySearch,
+                                    ));
                                     clipboard::edit_menu(&search, art.scale);
                                 },
                             );
@@ -1530,6 +1556,7 @@ impl Harness {
             HeaderCreate {
                 session: "创建命名工作区",
                 node: None,
+                level: 0,
             },
             None,
         )
@@ -1549,6 +1576,7 @@ impl Harness {
             HeaderCreate {
                 session: "创建 Chat 会话",
                 node: None,
+                level: 0,
             },
             None,
         )
@@ -1585,7 +1613,12 @@ impl Harness {
                 let icon_size = Vec2::splat(24. * art.scale);
                 let (handle_rect, archive_rect) = archive_slots(art, row);
                 let selected = self.selected_chats.contains(&i);
+                let active = self.selected == i;
                 let hovered = ctx.pointer_hover_pos().is_some() && ui.rect_contains_pointer(row);
+                let status_tip = session_status::tooltip(
+                    self.conversations[i].task_status,
+                    self.conversations[i].llm_connection,
+                );
                 let response = ui
                     .interact(
                         frame,
@@ -1593,9 +1626,15 @@ impl Harness {
                         Sense::click_and_drag(),
                     )
                     .on_hover_cursor(egui::CursorIcon::PointingHand);
-                response.widget_info(|| {
-                    egui::WidgetInfo::labeled(egui::Role::Button, true, &session.title)
-                });
+                crate::a11y::tree_item(
+                    &response,
+                    &session.title,
+                    selected || active,
+                    1,
+                    None,
+                    None,
+                );
+                crate::a11y::describe(&response, &status_tip);
                 let press_delta = ctx.input(|input| {
                     input
                         .pointer
@@ -1634,10 +1673,7 @@ impl Harness {
                     );
                 }
                 let conversation = &self.conversations[i];
-                let response = response.on_hover_text(session_status::tooltip(
-                    conversation.task_status,
-                    conversation.llm_connection,
-                ));
+                let response = response.on_hover_text(status_tip);
                 let highlighted = hovered || response.has_focus();
                 let shift = Vec2::new(offset * art.scale, 0.);
                 let row_frame = frame.translate(shift);
@@ -1730,24 +1766,24 @@ impl Harness {
     /// out from the sidebar's right edge: the lock sits rightmost, then the
     /// theme toggle, then "more".
     fn profile_controls(&mut self, ui: &mut egui::Ui, art: &Art<'_>) {
-        if art
-            .flow_button(
-                ui,
-                "lock",
-                if self.sidebar_pinned {
-                    "unlock"
-                } else {
-                    "unlock-alt"
-                },
-                24.,
-                if self.sidebar_pinned {
-                    "取消固定侧边栏"
-                } else {
-                    "固定侧边栏"
-                },
-            )
-            .clicked()
-        {
+        let lock_tip = if self.sidebar_pinned {
+            "取消固定侧边栏"
+        } else {
+            "固定侧边栏"
+        };
+        let lock = art.flow_button(
+            ui,
+            "lock",
+            if self.sidebar_pinned {
+                "unlock"
+            } else {
+                "unlock-alt"
+            },
+            24.,
+            lock_tip,
+        );
+        crate::a11y::toggle(&lock, lock_tip, self.sidebar_pinned);
+        if lock.clicked() {
             self.sidebar_pinned = !self.sidebar_pinned;
         }
         if art
@@ -1842,15 +1878,16 @@ impl Harness {
                     #[cfg(target_arch = "wasm32")]
                     ui.label(i18n::t(lang, Key::TerminalSettingsWasmOnly));
                     if draft.remote || cfg!(target_arch = "wasm32") {
-                        ui.label(i18n::t(lang, Key::TerminalGatewayUrl));
+                        let url_label = ui.label(i18n::t(lang, Key::TerminalGatewayUrl));
                         let url = ui.add(
                             egui::TextEdit::singleline(&mut draft.url).hint_text("wss://host/pty"),
                         );
+                        let url = url.labelled_by(url_label.id);
                         clipboard::edit_menu(&url, art.scale);
                         crate::widgets::labeled_input(
                             ui,
                             i18n::t(lang, Key::TerminalGatewayProtocol),
-                            |ui| {
+                            |ui, label_id| {
                                 egui::ComboBox::from_id_salt("terminal-gateway-protocol")
                                     .selected_text(draft.protocol.label())
                                     .show_ui(ui, |ui| {
@@ -1861,15 +1898,18 @@ impl Harness {
                                                 protocol.label(),
                                             );
                                         }
-                                    });
+                                    })
+                                    .response
+                                    .labelled_by(label_id);
                             },
                         );
-                        ui.label(i18n::t(lang, Key::TerminalGatewayToken));
+                        let token_label = ui.label(i18n::t(lang, Key::TerminalGatewayToken));
                         let token = ui.add(
                             egui::TextEdit::singleline(&mut draft.token)
                                 .password(true)
                                 .hint_text("token"),
                         );
+                        let token = token.labelled_by(token_label.id);
                         clipboard::edit_menu(&token, art.scale);
                         ui.weak(i18n::t(lang, Key::TerminalGatewayTokenHint));
                         ui.label(i18n::t(lang, Key::TerminalGatewaySecurity));
@@ -2312,6 +2352,10 @@ impl Harness {
                                 .auto_shrink([false; 2])
                                 .show(ui, |ui| {
                                     let draft = ui.add(self.draft_edit(art));
+                                    let draft = draft.accessible_name(crate::i18n::t(
+                                        self.book.language,
+                                        Key::A11yComposer,
+                                    ));
                                     self.draft_focused = draft.has_focus();
                                     if self.focus_composer {
                                         draft.request_focus();
@@ -2692,6 +2736,19 @@ impl Harness {
                             for spec in &buttons[start..end] {
                                 let response =
                                     art.flow_button(ui, spec.id, spec.icon, size, spec.tip);
+                                if spec.action == ComposerAction::Mute {
+                                    crate::a11y::toggle(&response, spec.tip, self.muted);
+                                } else if spec.action == ComposerAction::Send
+                                    && !self.composer_has_content()
+                                {
+                                    response.widget_info(|| {
+                                        egui::WidgetInfo::labeled(
+                                            egui::Role::Button,
+                                            false,
+                                            spec.tip,
+                                        )
+                                    });
+                                }
                                 self.composer_action(ui.ctx(), art.scale, *spec, &response);
                             }
                         },
@@ -2944,6 +3001,15 @@ impl Harness {
             )
             .inner;
         self.panes.put_dock(dock);
+        // egui_dock removes the tab itself, so only run the shared cleanup when
+        // the tab is actually gone. The list is filled by close events during
+        // the draw (close button, middle click, context menu), not by a
+        // per-frame comparison of the whole dock.
+        for (id, content) in std::mem::take(&mut self.pending_dock_closes) {
+            if self.panes.content_of(id).is_none() {
+                self.release_tab_state(id, &content);
+            }
+        }
         self.panes.record_layout(art.origin, art.scale);
         // A click whose terminal tab was not drawn this frame (tab switched or
         // pane closed) must not leak into a later pane or frame. While the tab
@@ -2968,7 +3034,7 @@ impl Harness {
             paint_focus_glow(
                 ui.painter(),
                 rect,
-                16. * art.scale,
+                10. * art.scale,
                 Color32::from_rgba_unmultiplied(154, 205, 50, 96),
             );
             ui.painter().rect_stroke(
@@ -3012,6 +3078,9 @@ impl Harness {
             FontId::proportional(36. * art.font_scale),
             art.colors.ink,
         );
+        // The placeholder is painted, so expose it as its own label node;
+        // otherwise an agent opening Diff/Usage sees an empty pane.
+        crate::a11y::painted_label(ui, ui.scope_id().with("work-pane-label"), screen, label);
     }
 
     fn paint_files(&mut self, ui: &mut egui::Ui, art: &Art<'_>, screen: Rect, pane_id: u64) {
@@ -3108,11 +3177,13 @@ impl Harness {
                         }
                         let opened = std::cell::RefCell::new(None::<String>);
                         let rows = std::cell::RefCell::new(Vec::<(Rect, String)>::new());
+                        let a11y_rows = std::cell::RefCell::new(Vec::<A11yTreeRow>::new());
                         let tree_id = ui.make_persistent_id(("files-tree", state_key));
                         let menu_key = tree_id.with("menu-file");
                         let tree_ctx = TreeCtx {
                             art,
                             rows: &rows,
+                            a11y_rows: &a11y_rows,
                             default_open: self.book.file_tree_default,
                         };
                         egui::ScrollArea::vertical()
@@ -3125,7 +3196,7 @@ impl Harness {
                                         .default_node_height(Some(art.sidebar_row_height(26.)))
                                         .fill_available_height(false)
                                         .show_state(ui, state, |builder| {
-                                            show_file_tree(tree, builder, &tree_ctx);
+                                            show_file_tree(tree, builder, &tree_ctx, 0);
                                         });
                                     actions
                                 } else {
@@ -3137,6 +3208,31 @@ impl Harness {
                                             // Markdown keeps its rendered view; every
                                             // other text file opens in the editor.
                                             *opened.borrow_mut() = Some(path);
+                                        }
+                                    }
+                                }
+                                // `egui_ltreeview` 0.10 draws rows without
+                                // AccessKit nodes. Overlay a focusable tree item
+                                // on each visible row so AT-SPI/UIA clients can
+                                // read the tree and activate rows semantically.
+                                let row_actions = {
+                                    let rows = a11y_rows.borrow();
+                                    expose_file_tree_rows(ui, tree_id, &rows, |path| {
+                                        tree_state.as_ref().is_some_and(|state| {
+                                            state.selected().iter().any(|item| item == path)
+                                        })
+                                    })
+                                };
+                                for action in row_actions {
+                                    match action {
+                                        FileRowAction::Open(path) => {
+                                            *opened.borrow_mut() = Some(path);
+                                        }
+                                        FileRowAction::SetOpen(path, open) => {
+                                            if let Some(state) = tree_state.as_mut() {
+                                                state.set_openness(path, open);
+                                            }
+                                            ui.ctx().request_repaint();
                                         }
                                     }
                                 }
@@ -3165,6 +3261,13 @@ impl Harness {
                                         ui.make_persistent_id(("files-menu-row", file.clone())),
                                         egui::Sense::click(),
                                     );
+                                    menu_row.widget_info(|| {
+                                        egui::WidgetInfo::labeled(
+                                            egui::Role::Button,
+                                            true,
+                                            i18n::t(lang, Key::OpenFile),
+                                        )
+                                    });
                                     let shown = styled_context_menu(
                                         &menu_row,
                                         secondary_now,
@@ -3444,13 +3547,27 @@ impl Harness {
         // Area to the toolbar so the whole floating control blocks the dock.
         ui.expand_to_include_rect(toolbar);
         // Claim the whole background so a click that misses a button is
-        // swallowed here instead of focusing the pane underneath.
+        // swallowed here instead of focusing the pane underneath. `CLICK` (not
+        // `click()`) keeps this invisible blocker out of the accessibility tree.
         ui.interact(
             toolbar,
             ui.scope_id().with("main-view-actions-bg"),
-            Sense::click(),
+            Sense::CLICK,
         );
-        art.round(ui, bounds, 10., c.sidebar);
+        // Hard offset block shadow: the toolbar reads as a printed card laid on
+        // the pane, with no blur.
+        ui.painter().rect_filled(
+            toolbar.translate(Vec2::new(3., 3.) * art.scale),
+            art.radius(0.),
+            art.colors.shadow,
+        );
+        art.round(ui, bounds, 0., c.sidebar);
+        ui.painter().rect_stroke(
+            toolbar,
+            art.radius(0.),
+            Stroke::new(2. * art.scale, c.ink),
+            StrokeKind::Inside,
+        );
         let columns = art.button(
             ui,
             "split-horizontal",
@@ -3505,6 +3622,46 @@ impl Harness {
 /// background both come from here so they cannot drift apart.
 fn split_toolbar_bounds(size: Vec2) -> [f32; 4] {
     [size.x - 61., 13., 47., 77.]
+}
+
+/// Bauhaus mark for the header band: a red circle, a blue square and a yellow
+/// triangle followed by a short ink rule. Purely decorative, so it is painted
+/// on its own non-interactive foreground layer: it never registers a widget and
+/// never participates in hit testing.
+fn paint_header_marks(ctx: &egui::Context, art: &Art<'_>) {
+    let painter = ctx.layer_painter(egui::LayerId::new(
+        egui::Order::Foreground,
+        egui::Id::unique("header-marks"),
+    ));
+    let scale = art.scale;
+    let size = 16. * scale;
+    let center_y = art.at(0., 21.).y;
+    // Clear of the window controls, which occupy the left of the band.
+    let x = art.at(168., 0.).x;
+    let gap = 26. * scale;
+    painter.circle_filled(Pos2::new(x, center_y), size / 2., art.colors.accent);
+    painter.rect_filled(
+        Rect::from_center_size(Pos2::new(x + gap, center_y), Vec2::splat(size * 0.86)),
+        0,
+        art.colors.accent_secondary,
+    );
+    let apex = Pos2::new(x + gap * 2., center_y - size / 2.);
+    let base_left = Pos2::new(x + gap * 2. - size / 2., center_y + size / 2.);
+    let base_right = Pos2::new(x + gap * 2. + size / 2., center_y + size / 2.);
+    painter.add(egui::Shape::convex_polygon(
+        vec![apex, base_right, base_left],
+        art.colors.accent_tertiary,
+        Stroke::NONE,
+    ));
+    let rule_left = x + gap * 2. + 22. * scale;
+    painter.rect_filled(
+        Rect::from_min_max(
+            Pos2::new(rule_left, center_y - scale),
+            Pos2::new(rule_left + 64. * scale, center_y + scale),
+        ),
+        0,
+        art.colors.ink,
+    );
 }
 
 /// Display title for a pane view. Shared by the dock tab bar and the browser's
@@ -3605,12 +3762,19 @@ impl TabViewer for PaneViewer<'_, '_> {
                     // showing Git content after switching to a plain node or
                     // Chat session; the tab remains for an easy switch back.
                     ui.painter().rect_filled(body, 0, self.art.colors.paper);
+                    let reason = i18n::t(self.harness.book.language, Key::DiffRepoOnly);
                     ui.painter().text(
                         body.center(),
                         egui::Align2::CENTER_CENTER,
-                        i18n::t(self.harness.book.language, Key::DiffRepoOnly),
+                        reason,
                         egui::FontId::proportional(18. * self.art.font_scale),
                         self.art.colors.muted,
+                    );
+                    crate::a11y::painted_label(
+                        ui,
+                        ui.scope_id().with("diff-unavailable"),
+                        body,
+                        reason,
                     );
                 }
             }
@@ -3735,6 +3899,33 @@ impl TabViewer for PaneViewer<'_, '_> {
     }
 
     fn on_tab_button(&mut self, tab: &mut Pane, response: &egui::Response) {
+        // Expose the same stable pane id used by `harness_pane` to external
+        // accessibility clients. A screen reader hears the title with the
+        // description, and an agent can correlate an AT-SPI tab/close button
+        // with the id reported by `harness_pane list`.
+        let description = format!(
+            "pane id={} view={}",
+            tab.id,
+            crate::pane_control::view_name(&tab.content)
+        );
+        crate::a11y::describe(response, &description);
+        let close_id = response.id.with("close-button");
+        response
+            .ctx
+            .accesskit_node_builder(close_id, |node| node.set_description(description));
+        // egui_dock's regular close button removes the tab without calling
+        // `on_close`. The close button was already interacted with this frame;
+        // read its response directly so pointer and AccessKit clicks share the
+        // same path, without scanning every tab each frame.
+        let close_clicked = response
+            .ctx
+            .read_response(close_id)
+            .is_some_and(|close| close.clicked());
+        if !tab.content.is_conversation() && (close_clicked || response.middle_clicked()) {
+            self.harness
+                .pending_dock_closes
+                .push((tab.id, tab.content.clone()));
+        }
         if !matches!(tab.content, PaneContent::Terminal) {
             return;
         }
@@ -3769,27 +3960,12 @@ impl TabViewer for PaneViewer<'_, '_> {
     }
 
     fn on_close(&mut self, tab: &mut Pane) -> OnCloseResponse {
-        self.harness.terminals.remove(&tab.id);
-        self.harness.terminal_drafts.remove(&tab.id);
-        if self.harness.terminal_settings == Some(tab.id) {
-            self.harness.terminal_settings = None;
-        }
-        if matches!(self.harness.terminal_context_click, Some((id, _)) if id == tab.id) {
-            self.harness.terminal_context_click = None;
-            self.harness.terminal_menu_fresh = false;
-        }
-        if let PaneContent::Markdown(path) = &tab.content {
-            self.harness.markdown_docs.remove(path);
-        }
-        if let PaneContent::Editor(path) = &tab.content {
-            self.harness.editor_docs.remove(path);
-        }
-        if let PaneContent::AdapterScript(script) = &tab.content {
-            self.harness.script_docs.remove(script);
-        }
-        if let PaneContent::PromptEditor(prompt) = tab.content {
-            self.harness.release_prompt_editor(prompt);
-        }
+        // Context-menu close calls this before egui_dock removes the tab.
+        // `paint_panes` releases state after the dock is back so duplicate
+        // views keep their buffers, matching `harness_pane` close.
+        self.harness
+            .pending_dock_closes
+            .push((tab.id, tab.content.clone()));
         OnCloseResponse::Close
     }
 
@@ -3840,9 +4016,30 @@ fn read_markdown(_root: &Path, _path: &Path, lang: i18n::Lang) -> Result<String,
 }
 
 /// References shared by every level of the recursive tree render.
+/// One visible row of the file tree, captured while `egui_ltreeview` draws.
+/// `egui_ltreeview` 0.10 does not create AccessKit nodes for rows, so the
+/// caller overlays one focusable descriptor per row after the tree returns.
+#[derive(Debug)]
+struct A11yTreeRow {
+    rect: Rect,
+    path: String,
+    label: String,
+    is_dir: bool,
+    open: bool,
+    depth: usize,
+}
+
+/// Semantic activation requested from the accessibility tree for one file row.
+#[derive(Debug)]
+enum FileRowAction {
+    Open(String),
+    SetOpen(String, bool),
+}
+
 struct TreeCtx<'a, 'art> {
     art: &'a Art<'art>,
     rows: &'a std::cell::RefCell<Vec<(Rect, String)>>,
+    a11y_rows: &'a std::cell::RefCell<Vec<A11yTreeRow>>,
     default_open: file_tree::FileTreeDefault,
 }
 
@@ -3868,20 +4065,42 @@ fn show_file_tree(
     node: &file_tree::FileNode,
     builder: &mut egui_ltreeview::TreeViewBuilder<'_, String>,
     ctx: &TreeCtx<'_, '_>,
+    depth: usize,
 ) {
     let scale = ctx.art.scale;
     for child in &node.children {
         if child.is_dir {
+            let label_text = child.name.clone();
+            let row_path = child.path.clone();
             let open = builder.node(
                 NodeBuilder::dir(child.path.clone())
-                    .label(child.name.clone())
+                    .label_ui(move |ui| {
+                        let response = ui.add(
+                            egui::Label::new(label_text.clone())
+                                .selectable(false)
+                                .truncate(),
+                        );
+                        ctx.a11y_rows.borrow_mut().push(A11yTreeRow {
+                            rect: response.rect.expand2(Vec2::new(24. * scale, 4.)),
+                            path: row_path.clone(),
+                            label: label_text.clone(),
+                            is_dir: true,
+                            open: false,
+                            depth,
+                        });
+                    })
                     .default_open(ctx.default_open.opens())
                     .icon(move |ui| {
                         ui.add(ctx.art.widget_image("folder", 16. * scale));
                     }),
             );
+            if let Some(row) = ctx.a11y_rows.borrow_mut().last_mut()
+                && row.path == child.path
+            {
+                row.open = open;
+            }
             if open {
-                show_file_tree(child, builder, ctx);
+                show_file_tree(child, builder, ctx, depth + 1);
             }
             // `egui_ltreeview` pushes every directory, open or closed, onto its
             // builder stack. Skipping `close_dir` for a collapsed folder would
@@ -3903,6 +4122,14 @@ fn show_file_tree(
                             response.rect.expand2(Vec2::new(24. * scale, 4.)),
                             row_path.clone(),
                         ));
+                        ctx.a11y_rows.borrow_mut().push(A11yTreeRow {
+                            rect: response.rect.expand2(Vec2::new(24. * scale, 4.)),
+                            path: row_path.clone(),
+                            label: label_text.clone(),
+                            is_dir: false,
+                            open: false,
+                            depth,
+                        });
                     })
                     .icon(move |ui| {
                         ui.add(ctx.art.widget_image("file", 16. * scale));
@@ -3910,6 +4137,52 @@ fn show_file_tree(
             );
         }
     }
+}
+
+/// Exposes the visible `egui_ltreeview` rows as AccessKit tree items and turns
+/// semantic activations (Click / Expand / Collapse / Enter / Space) into
+/// actions the caller applies to the real tree state.
+fn expose_file_tree_rows(
+    ui: &mut egui::Ui,
+    tree_id: Id,
+    rows: &[A11yTreeRow],
+    selected: impl Fn(&str) -> bool,
+) -> Vec<FileRowAction> {
+    let mut actions = Vec::new();
+    for row in rows {
+        let id = tree_id.with(("a11y-file", row.path.as_str()));
+        let response = ui.interact(row.rect, id, egui::Sense::focusable_noninteractive());
+        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TreeItem, true, &row.label));
+        crate::a11y::describe(&response, &row.path);
+        ui.ctx().accesskit_node_builder(id, |node| {
+            node.set_level(row.depth);
+            node.set_selected(selected(&row.path));
+            node.add_action(egui::accesskit::Action::Click);
+            if row.is_dir {
+                node.set_expanded(row.open);
+                node.add_action(egui::accesskit::Action::Expand);
+                node.add_action(egui::accesskit::Action::Collapse);
+            }
+        });
+        let (click, expand, collapse, key_activate) = ui.input(|input| {
+            (
+                input.has_accesskit_action_request(id, egui::accesskit::Action::Click),
+                input.has_accesskit_action_request(id, egui::accesskit::Action::Expand),
+                input.has_accesskit_action_request(id, egui::accesskit::Action::Collapse),
+                input.key_pressed(egui::Key::Enter) || input.key_pressed(egui::Key::Space),
+            )
+        });
+        let activate = click || (response.has_focus() && key_activate);
+        if row.is_dir {
+            let flip = activate || (expand && !row.open) || (collapse && row.open);
+            if flip {
+                actions.push(FileRowAction::SetOpen(row.path.clone(), !row.open));
+            }
+        } else if activate {
+            actions.push(FileRowAction::Open(row.path.clone()));
+        }
+    }
+    actions
 }
 
 /// App palette mapped onto egui_dock's tab bar, separator and body styling.
@@ -4052,12 +4325,18 @@ fn workspace_session_row(
             Sense::click_and_drag(),
         )
         .on_hover_cursor(egui::CursorIcon::PointingHand);
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, title));
+    crate::a11y::tree_item(
+        &response,
+        title,
+        active,
+        if session.node.is_some() { 3 } else { 2 },
+        None,
+        None,
+    );
+    let status_tip = session_status::tooltip(conversation.task_status, conversation.llm_connection);
+    crate::a11y::describe(&response, &status_tip);
     let clicked = response.clicked();
-    let response = response.on_hover_text(session_status::tooltip(
-        conversation.task_status,
-        conversation.llm_connection,
-    ));
+    let response = response.on_hover_text(status_tip);
     let press_delta = ui.ctx().input(|input| {
         input
             .pointer
@@ -4186,7 +4465,8 @@ fn node_row(
     let response = ui
         .interact(click_rect, id.with("toggle"), Sense::click_and_drag())
         .on_hover_cursor(egui::CursorIcon::PointingHand);
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &node.title));
+    crate::a11y::disclosure(ui, &response, &node.title, *open);
+    crate::a11y::level(&response, 2);
     let press_delta = ui.ctx().input(|input| {
         input
             .pointer
@@ -4196,7 +4476,7 @@ fn node_row(
             .map(|(origin, position)| position - origin)
     });
     let dragged = press_delta.is_some_and(|delta| delta.x >= 1.);
-    if response.clicked() && !dragged {
+    if (response.clicked() || crate::a11y::disclosure_toggle(ui, &response, *open)) && !dragged {
         *open = !*open;
     }
     let swipe_start = archive_drag_start(ui, row, archive.can_start);
@@ -4236,12 +4516,15 @@ fn node_row(
         tip.push_str("\n\n");
         tip.push_str(prompt);
     }
+    crate::a11y::describe(&response, &tip);
     response.on_hover_text(tip);
     let create = ui
         .interact(create_rect, id.with("create"), Sense::click())
         .on_hover_cursor(egui::CursorIcon::PointingHand)
         .on_hover_text(create_tip);
-    create.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, create_tip));
+    create.widget_info(|| {
+        egui::WidgetInfo::labeled(egui::Role::Button, create.enabled(), create_tip)
+    });
     let mut right = create_rect.left() - 2. * art.scale;
     if node.repo {
         let badge = Rect::from_center_size(
@@ -4283,10 +4566,13 @@ struct HeaderArchive<'a> {
 
 /// Tooltips for the one or two creation buttons after a header title. Named
 /// workspaces offer both a session and a node entry; group headers and Chat
-/// only offer their own session/workspace entry.
+/// only offer their own session/workspace entry. `level` is the header's
+/// zero-based accessibility depth (group headers sit at 0, named workspaces
+/// at 1).
 struct HeaderCreate<'a> {
     session: &'a str,
     node: Option<&'a str>,
+    level: usize,
 }
 
 struct HeaderAction {
@@ -4351,7 +4637,8 @@ fn sidebar_header(
     let toggle = ui
         .interact(title_rect, id.with("toggle"), Sense::click())
         .on_hover_cursor(egui::CursorIcon::PointingHand);
-    toggle.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name));
+    crate::a11y::disclosure(ui, &toggle, name, *open);
+    crate::a11y::level(&toggle, tips.level);
     let press_delta = ui.ctx().input(|input| {
         input
             .pointer
@@ -4364,22 +4651,28 @@ fn sidebar_header(
     let swipe_start = archive
         .as_ref()
         .and_then(|archive| archive_drag_start(ui, row, archive.can_start));
-    if toggle.clicked() && !dragged {
+    if (toggle.clicked() || crate::a11y::disclosure_toggle(ui, &toggle, *open)) && !dragged {
         *open = !*open;
     }
     let create = ui
         .interact(create_rect, id.with("create"), Sense::click())
         .on_hover_cursor(egui::CursorIcon::PointingHand)
         .on_hover_text(tips.session);
-    create.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tips.session));
+    create.widget_info(|| {
+        egui::WidgetInfo::labeled(egui::Role::Button, create.enabled(), tips.session)
+    });
     let node_create = tips.node.map(|tip| {
-        ui.interact(
-            node_rect.unwrap_or(create_rect),
-            id.with("create-node"),
-            Sense::click(),
-        )
-        .on_hover_cursor(egui::CursorIcon::PointingHand)
-        .on_hover_text(tip)
+        let response = ui
+            .interact(
+                node_rect.unwrap_or(create_rect),
+                id.with("create-node"),
+                Sense::click(),
+            )
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .on_hover_text(tip);
+        response
+            .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, response.enabled(), tip));
+        response
     });
     let sort_button = if let (Some((sort, time)), Some(rect)) = (sort, sort_rect) {
         let response = ui
@@ -4496,11 +4789,15 @@ impl eframe::App for Harness {
     }
 
     fn clear_color(&self, _: &egui::Visuals) -> [f32; 4] {
-        if self.effective_dark() {
-            [0.094, 0.094, 0.094, 1.]
-        } else {
-            [1., 1., 1., 1.]
-        }
+        // The window clear color follows the theme's paper so rounded corners and
+        // the borderless frame never flash a different neutral.
+        let paper = self.palette().paper;
+        [
+            paper.r() as f32 / 255.,
+            paper.g() as f32 / 255.,
+            paper.b() as f32 / 255.,
+            1.,
+        ]
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _: &mut eframe::Frame) {
@@ -4561,6 +4858,7 @@ impl eframe::App for Harness {
         crate::a11y_web::sync(self, !self.controls.show_more);
         self.session_dialog(ui, &art);
 
+        paint_header_marks(&ctx, &art);
         self.terminal_settings_modal(ui, &art);
         #[cfg(not(target_arch = "wasm32"))]
         self.window_controls.show(&ctx, &art);
@@ -4634,6 +4932,31 @@ impl Harness {
                 sidebar_trigger_rect(bounds),
                 Color32::from_rgba_unmultiplied(90, 190, 250, 160),
             );
+            // The native sidebar normally opens on hover. Screen-reader users
+            // and external agents cannot hover, so expose the same strip as a
+            // focusable, invisible button; activating it pins the sidebar open.
+            let trigger = ui.interact(
+                sidebar_trigger_rect(bounds),
+                Id::unique("sidebar-open-a11y"),
+                Sense::click(),
+            );
+            let lang = self.book.language;
+            trigger.widget_info(|| {
+                egui::WidgetInfo::labeled(
+                    egui::Role::Button,
+                    true,
+                    i18n::t(lang, Key::A11yShowSidebar),
+                )
+            });
+            crate::a11y::describe(
+                &trigger,
+                &format!("Ctrl+B · {}", i18n::t(lang, Key::ShortcutToggleSidebar)),
+            );
+            if trigger.clicked() {
+                self.sidebar_pinned = true;
+                self.sidebar_hovered = true;
+                ui.ctx().request_repaint();
+            }
         }
 
         self.paint_panes(ui, art, pane_bounds);
@@ -4686,10 +5009,10 @@ impl Harness {
             .fixed_pos(art.at(12., 14.))
             .fade_in(false)
             .show(&ctx, |ui| {
-                if art
-                    .flow_button(ui, "web-sidebar", "columns", 24., "展开或收起侧边栏")
-                    .clicked()
-                {
+                let sidebar =
+                    art.flow_button(ui, "web-sidebar", "columns", 24., "展开或收起侧边栏");
+                crate::a11y::toggle(&sidebar, "展开或收起侧边栏", self.sidebar_pinned);
+                if sidebar.clicked() {
                     self.sidebar_pinned = !self.sidebar_pinned;
                     self.web_sidebar_dismissed = !self.sidebar_pinned;
                     if self.web_sidebar_dismissed {
@@ -6764,6 +7087,7 @@ mod layout_tests {
         let mut state = egui_ltreeview::TreeViewState::<String>::default();
         state.set_openness("alpha".to_owned(), false);
         let rows = std::cell::RefCell::new(Vec::<(Rect, String)>::new());
+        let a11y_rows = std::cell::RefCell::new(Vec::<A11yTreeRow>::new());
         let screen = Rect::from_min_size(Pos2::ZERO, Vec2::new(420., 480.));
         for _ in 0..2 {
             // The first frame measures the viewport before rows are drawn.
@@ -6776,12 +7100,13 @@ mod layout_tests {
                     let tree_ctx = TreeCtx {
                         art: &art,
                         rows: &rows,
+                        a11y_rows: &a11y_rows,
                         default_open: file_tree::FileTreeDefault::Expanded,
                     };
                     let id = ui.make_persistent_id("file-tree-collapse-test");
                     let _ =
                         egui_ltreeview::TreeView::new(id).show_state(ui, &mut state, |builder| {
-                            show_file_tree(&tree, builder, &tree_ctx)
+                            show_file_tree(&tree, builder, &tree_ctx, 0)
                         });
                 },
             );
@@ -6794,6 +7119,22 @@ mod layout_tests {
         assert!(
             !paths.contains(&"alpha/one.txt") && !paths.contains(&"alpha/nested/deep.txt"),
             "a collapsed folder must hide its children: {paths:?}"
+        );
+        let accessible = a11y_rows.borrow();
+        let alpha = accessible
+            .iter()
+            .find(|row| row.path == "alpha")
+            .expect("collapsed directory has an accessibility row");
+        assert!(alpha.is_dir && !alpha.open);
+        assert_eq!(alpha.depth, 0);
+        let two = accessible
+            .iter()
+            .find(|row| row.path == "beta/two.txt")
+            .expect("file has an accessibility row");
+        assert!(!two.is_dir && two.depth == 1);
+        assert!(
+            accessible.iter().all(|row| row.path != "alpha/one.txt"),
+            "hidden children must not be exposed to accessibility: {accessible:?}"
         );
         let _ = std::fs::remove_dir_all(root);
     }
@@ -8871,5 +9212,597 @@ mod layout_tests {
         assert_eq!(style.text_styles[&egui::TextStyle::Monospace].size, 17.5);
         assert!((style.spacing.item_spacing.x - 6.8).abs() < 1e-4);
         assert_eq!(answer_body_size(font_scale), 20.);
+    }
+
+    /// A collapsed sidebar must expose a semantic way to open it: agents and
+    /// screen-reader users cannot hover the native trigger strip.
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    fn collapsed_sidebar_exposes_an_accessible_open_button() {
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        let mut harness = Harness::new(&ctx);
+        harness.sidebar_pinned = false;
+        let textures = load_art(&ctx, false);
+        let art = Art {
+            origin: Pos2::ZERO,
+            scale: 1.,
+            font_scale: 1.,
+            colors: Palette::new(false),
+            textures: &textures,
+        };
+        let size = Vec2::new(950., 700.);
+        let bounds = Rect::from_min_size(Pos2::ZERO, size);
+        let mut output = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(bounds),
+                ..Default::default()
+            },
+            |ui| harness.show_workspace(ui, &art, bounds, size),
+        );
+        output.textures_delta.clear();
+        let update = output
+            .platform_output
+            .accesskit_update
+            .expect("accesskit is enabled");
+        let open = update
+            .nodes
+            .iter()
+            .map(|(_, node)| node)
+            .find(|node| node.label() == Some("展开侧边栏"))
+            .expect("collapsed sidebar has an accessible open button");
+        assert_eq!(open.role(), egui::Role::Button);
+        assert!(open.supports_action(egui::accesskit::Action::Click));
+        let request = egui::Event::AccessKitActionRequest(egui::accesskit::ActionRequest {
+            action: egui::accesskit::Action::Click,
+            target_tree: egui::accesskit::TreeId::ROOT,
+            target_node: Id::unique("sidebar-open-a11y").accesskit_id(),
+            data: None,
+        });
+        let mut output = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(bounds),
+                events: vec![request],
+                ..Default::default()
+            },
+            |ui| harness.show_workspace(ui, &art, bounds, size),
+        );
+        output.textures_delta.clear();
+        assert!(
+            harness.sidebar_pinned,
+            "activating the open button pins the sidebar"
+        );
+    }
+
+    /// The custom-painted sidebar and composer must be present in the
+    /// AccessKit tree, not just visually drawn. This is the contract external
+    /// agent tools rely on when they walk the AT-SPI / UI Automation tree.
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    fn custom_sidebar_and_composer_reach_the_accesskit_tree() {
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        let mut harness = Harness::new(&ctx);
+        let textures = load_art(&ctx, false);
+        let art = Art {
+            origin: Pos2::ZERO,
+            scale: 1.,
+            font_scale: 1.,
+            colors: Palette::new(false),
+            textures: &textures,
+        };
+        let screen = Rect::from_min_size(Pos2::ZERO, Vec2::new(950., 700.));
+        let mut sidebar = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(screen),
+                ..Default::default()
+            },
+            |ui| harness.sidebar(ui, &art),
+        );
+        sidebar.textures_delta.clear();
+        let update = sidebar
+            .platform_output
+            .accesskit_update
+            .expect("accesskit is enabled");
+        let find = |label: &str| {
+            update
+                .nodes
+                .iter()
+                .map(|(_, node)| node)
+                .find(|node| node.label() == Some(label) || node.value() == Some(label))
+                .unwrap_or_else(|| panic!("missing accessibility node {label:?}"))
+        };
+        let workspace = find("Workspace");
+        assert_eq!(workspace.role(), egui::Role::DisclosureTriangle);
+        assert_eq!(workspace.is_expanded(), Some(true));
+        assert!(workspace.supports_action(egui::accesskit::Action::Expand));
+        assert!(workspace.supports_action(egui::accesskit::Action::Collapse));
+        let chat = find("Chat");
+        assert_eq!(chat.role(), egui::Role::DisclosureTriangle);
+        let session = harness
+            .book
+            .sessions
+            .iter()
+            .find(|session| session.is_chat() && !session.archived)
+            .expect("demo chat session");
+        let row = find(&session.title);
+        assert_eq!(row.role(), egui::Role::TreeItem);
+        assert_eq!(row.level(), Some(1));
+
+        let mut chat = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(screen),
+                ..Default::default()
+            },
+            |ui| harness.chat(ui, &art, WindowLayout::new(screen.size(), 0., 0.)),
+        );
+        chat.textures_delta.clear();
+        let update = chat
+            .platform_output
+            .accesskit_update
+            .expect("accesskit is enabled");
+        let composer = update
+            .nodes
+            .iter()
+            .map(|(_, node)| node)
+            .find(|node| node.label() == Some("消息输入框"))
+            .expect("composer text input is named");
+        assert!(
+            matches!(
+                composer.role(),
+                egui::Role::TextInput | egui::Role::MultilineTextInput
+            ),
+            "composer must be an editable text role"
+        );
+        assert!(
+            composer.supports_action(egui::accesskit::Action::SetValue),
+            "agents must be able to set the composer text"
+        );
+        let mute = update
+            .nodes
+            .iter()
+            .map(|(_, node)| node)
+            .find(|node| node.label() == Some("切换会话提示音"))
+            .expect("mute toggle is exposed");
+        assert_eq!(mute.role(), egui::Role::CheckBox);
+        assert_eq!(mute.toggled(), Some(egui::accesskit::Toggled::True));
+        let send = update
+            .nodes
+            .iter()
+            .map(|(_, node)| node)
+            .find(|node| {
+                node.role() == egui::Role::Button
+                    && node.label().is_some_and(|label| label.starts_with("发送"))
+            })
+            .expect("send button is exposed");
+        assert!(send.is_disabled(), "an empty draft cannot be sent");
+    }
+
+    /// The file tree comes from `egui_ltreeview`, which has no AccessKit rows.
+    /// The overlay must expose roles/states and turn semantic requests into the
+    /// same open/toggle actions as pointer clicks.
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    fn file_tree_rows_expose_roles_states_and_semantic_actions() {
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        let tree_id = Id::unique("a11y-file-tree-test");
+        let rows = [
+            A11yTreeRow {
+                rect: Rect::from_min_size(Pos2::new(10., 10.), Vec2::new(300., 22.)),
+                path: "src".into(),
+                label: "src".into(),
+                is_dir: true,
+                open: false,
+                depth: 0,
+            },
+            A11yTreeRow {
+                rect: Rect::from_min_size(Pos2::new(10., 36.), Vec2::new(300., 22.)),
+                path: "src/main.rs".into(),
+                label: "main.rs".into(),
+                is_dir: false,
+                open: false,
+                depth: 1,
+            },
+        ];
+        let screen = Rect::from_min_size(Pos2::ZERO, Vec2::new(480., 320.));
+        let render = |events: Vec<egui::Event>| {
+            let mut actions = Vec::new();
+            let mut output = ctx.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(screen),
+                    events,
+                    ..Default::default()
+                },
+                |ui| {
+                    actions =
+                        expose_file_tree_rows(ui, tree_id, &rows, |path| path == "src/main.rs");
+                },
+            );
+            output.textures_delta.clear();
+            (
+                actions,
+                output
+                    .platform_output
+                    .accesskit_update
+                    .expect("accesskit is enabled"),
+            )
+        };
+        let (_, update) = render(Vec::new());
+        let node = |label: &str| {
+            update
+                .nodes
+                .iter()
+                .map(|(_, node)| node)
+                .find(|node| node.label() == Some(label) || node.value() == Some(label))
+                .unwrap_or_else(|| panic!("missing accessibility node {label:?}"))
+        };
+        let dir = node("src");
+        assert_eq!(dir.role(), egui::Role::TreeItem);
+        assert_eq!(dir.is_expanded(), Some(false));
+        assert!(dir.supports_action(egui::accesskit::Action::Click));
+        assert!(dir.supports_action(egui::accesskit::Action::Expand));
+        assert!(dir.supports_action(egui::accesskit::Action::Collapse));
+        let file = node("main.rs");
+        assert_eq!(file.role(), egui::Role::TreeItem);
+        assert_eq!(file.is_selected(), Some(true));
+        assert_eq!(file.level(), Some(1));
+        assert!(file.supports_action(egui::accesskit::Action::Click));
+        let dir_target = tree_id.with(("a11y-file", "src")).accesskit_id();
+        let file_target = tree_id.with(("a11y-file", "src/main.rs")).accesskit_id();
+        let request = |action, target_node| {
+            egui::Event::AccessKitActionRequest(egui::accesskit::ActionRequest {
+                action,
+                target_tree: egui::accesskit::TreeId::ROOT,
+                target_node,
+                data: None,
+            })
+        };
+        let (actions, _) = render(vec![
+            request(egui::accesskit::Action::Click, file_target),
+            request(egui::accesskit::Action::Expand, dir_target),
+        ]);
+        assert!(
+            actions
+                .iter()
+                .any(|action| matches!(action, FileRowAction::Open(path) if path == "src/main.rs"))
+        );
+        assert!(
+            actions.iter().any(
+                |action| matches!(action, FileRowAction::SetOpen(path, true) if path == "src")
+            )
+        );
+    }
+
+    /// An external accessibility client closes tabs through egui_dock's close
+    /// button, not through `harness_pane`. The saved layout must still match
+    /// the dock after that action, and the tab must advertise the same stable
+    /// pane id the model tool reports.
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    fn accesskit_tab_close_updates_the_saved_pane_layout() {
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        let mut harness = Harness::new(&ctx);
+        harness.controls.show_more = false;
+        let extra = harness
+            .panes
+            .open_tab_at(PaneContent::Usage, None)
+            .expect("open usage tab");
+        let conversation = harness
+            .panes
+            .tab_ids()
+            .into_iter()
+            .find(|id| harness.panes.content_of(*id) == Some(PaneContent::Conversation))
+            .expect("conversation tab");
+        let textures = load_art(&ctx, false);
+        let art = Art {
+            origin: Pos2::ZERO,
+            scale: 1.,
+            font_scale: 1.,
+            colors: Palette::new(false),
+            textures: &textures,
+        };
+        let bounds = Rect::from_min_size(Pos2::ZERO, Vec2::new(950., 700.));
+        let mut draw = |events: Vec<egui::Event>| {
+            let mut output = ctx.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(bounds),
+                    events,
+                    ..Default::default()
+                },
+                |ui| harness.paint_panes(ui, &art, bounds),
+            );
+            output.textures_delta.clear();
+            output
+        };
+        let output = draw(Vec::new());
+        let update = output
+            .platform_output
+            .accesskit_update
+            .as_ref()
+            .expect("accesskit is enabled");
+        let expected = format!("pane id={extra} view=usage");
+        // egui_dock keys tab buttons by dock area, surface/node and tab index;
+        // the usage tab was appended after the conversation tab.
+        let dock_tab = Id::unique("egui_dock::DockArea")
+            .with((egui_dock::SurfaceIndex::main(), "surface"))
+            .with((egui_dock::NodeIndex::root(), "node"))
+            .with((1usize, "tab"));
+        let tab_node = update
+            .nodes
+            .iter()
+            .find(|(id, _)| *id == dock_tab.accesskit_id())
+            .map(|(_, node)| node)
+            .expect("usage tab has an accessibility node");
+        assert_eq!(tab_node.role(), egui::Role::Tab);
+        assert_eq!(tab_node.description(), Some(expected.as_str()));
+        let close = dock_tab.with("close-button");
+        let close_node = update
+            .nodes
+            .iter()
+            .find(|(id, _)| *id == close.accesskit_id())
+            .map(|(_, node)| node)
+            .expect("usage close button has an accessibility node");
+        assert_eq!(close_node.role(), egui::Role::Button);
+        assert_eq!(close_node.description(), Some(expected.as_str()));
+        let request = egui::Event::AccessKitActionRequest(egui::accesskit::ActionRequest {
+            action: egui::accesskit::Action::Click,
+            target_tree: egui::accesskit::TreeId::ROOT,
+            target_node: close.accesskit_id(),
+            data: None,
+        });
+        draw(vec![request]);
+        assert!(!harness.panes.tab_ids().contains(&extra));
+        let key = harness.layout_key(harness.selected).expect("layout key");
+        let layout = harness
+            .book
+            .layouts
+            .get(&key)
+            .expect("layout saved after AccessKit close");
+        fn collect(node: &crate::layout::LayoutNode, out: &mut Vec<u64>) {
+            match node {
+                crate::layout::LayoutNode::Leaf { tabs, .. } => {
+                    out.extend(tabs.iter().map(|tab| tab.id));
+                }
+                crate::layout::LayoutNode::Split { first, second, .. } => {
+                    collect(first, out);
+                    collect(second, out);
+                }
+                crate::layout::LayoutNode::Unknown => {}
+            }
+        }
+        let mut ids = Vec::new();
+        if let Some(root) = &layout.root {
+            collect(root, &mut ids);
+        }
+        assert!(ids.contains(&conversation));
+        assert!(
+            !ids.contains(&extra),
+            "AccessKit close must update the saved layout: {ids:?}"
+        );
+    }
+
+    /// Activating a tab through AccessKit must move focus and update the same
+    /// active-tab data `harness_pane focus` records.
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    fn accesskit_tab_activation_updates_the_saved_focus() {
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        let mut harness = Harness::new(&ctx);
+        harness.controls.show_more = false;
+        let extra = harness
+            .panes
+            .open_tab_at(PaneContent::Usage, None)
+            .expect("open usage tab");
+        let conversation = harness
+            .panes
+            .tab_ids()
+            .into_iter()
+            .find(|id| harness.panes.content_of(*id) == Some(PaneContent::Conversation))
+            .expect("conversation tab");
+        let textures = load_art(&ctx, false);
+        let art = Art {
+            origin: Pos2::ZERO,
+            scale: 1.,
+            font_scale: 1.,
+            colors: Palette::new(false),
+            textures: &textures,
+        };
+        let bounds = Rect::from_min_size(Pos2::ZERO, Vec2::new(950., 700.));
+        fn draw(
+            ctx: &egui::Context,
+            harness: &mut Harness,
+            art: &Art<'_>,
+            bounds: Rect,
+            events: Vec<egui::Event>,
+        ) {
+            let mut output = ctx.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(bounds),
+                    events,
+                    ..Default::default()
+                },
+                |ui| harness.paint_panes(ui, art, bounds),
+            );
+            output.textures_delta.clear();
+        }
+        draw(&ctx, &mut harness, &art, bounds, Vec::new());
+        assert_eq!(harness.panes.focused_id(), Some(extra));
+        let conversation_tab = Id::unique("egui_dock::DockArea")
+            .with((egui_dock::SurfaceIndex::main(), "surface"))
+            .with((egui_dock::NodeIndex::root(), "node"))
+            .with((0usize, "tab"));
+        draw(
+            &ctx,
+            &mut harness,
+            &art,
+            bounds,
+            vec![egui::Event::AccessKitActionRequest(
+                egui::accesskit::ActionRequest {
+                    action: egui::accesskit::Action::Click,
+                    target_tree: egui::accesskit::TreeId::ROOT,
+                    target_node: conversation_tab.accesskit_id(),
+                    data: None,
+                },
+            )],
+        );
+        assert_eq!(harness.panes.focused_id(), Some(conversation));
+        let key = harness.layout_key(harness.selected).expect("layout key");
+        let layout = harness.book.layouts.get(&key).expect("saved layout");
+        let active = match layout.root.as_ref().expect("layout root") {
+            crate::layout::LayoutNode::Leaf { tabs, active } => tabs
+                .get(*active)
+                .map(|tab| tab.id)
+                .expect("active tab index"),
+            other => panic!("expected one leaf, got {other:?}"),
+        };
+        assert_eq!(active, conversation);
+    }
+
+    /// AccessKit splitter `SetValue` changes the dock fraction; the saved
+    /// layout must record the same split that `harness_pane list` describes.
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    fn accesskit_separator_set_value_updates_the_saved_layout() {
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        let mut harness = Harness::new(&ctx);
+        harness.controls.show_more = false;
+        let bounds = Rect::from_min_size(Pos2::ZERO, Vec2::new(950., 700.));
+        assert!(
+            harness
+                .panes
+                .split_focused(Direction::Right, PaneContent::Usage, bounds)
+        );
+        let textures = load_art(&ctx, false);
+        let art = Art {
+            origin: Pos2::ZERO,
+            scale: 1.,
+            font_scale: 1.,
+            colors: Palette::new(false),
+            textures: &textures,
+        };
+        fn draw(
+            ctx: &egui::Context,
+            harness: &mut Harness,
+            art: &Art<'_>,
+            bounds: Rect,
+            events: Vec<egui::Event>,
+        ) -> egui::FullOutput {
+            let mut output = ctx.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(bounds),
+                    events,
+                    ..Default::default()
+                },
+                |ui| harness.paint_panes(ui, art, bounds),
+            );
+            output.textures_delta.clear();
+            output
+        }
+        let output = draw(&ctx, &mut harness, &art, bounds, Vec::new());
+        let update = output
+            .platform_output
+            .accesskit_update
+            .as_ref()
+            .expect("accesskit is enabled");
+        let splitter = update
+            .nodes
+            .iter()
+            .find(|(_, node)| node.role() == egui::Role::Splitter)
+            .map(|(id, _)| *id)
+            .expect("split separator has an accessibility node");
+        draw(
+            &ctx,
+            &mut harness,
+            &art,
+            bounds,
+            vec![egui::Event::AccessKitActionRequest(
+                egui::accesskit::ActionRequest {
+                    action: egui::accesskit::Action::SetValue,
+                    target_tree: egui::accesskit::TreeId::ROOT,
+                    target_node: splitter,
+                    data: Some(egui::accesskit::ActionData::NumericValue(0.3)),
+                },
+            )],
+        );
+        let key = harness.layout_key(harness.selected).expect("layout key");
+        let layout = harness.book.layouts.get(&key).expect("saved layout");
+        match layout.root.as_ref().expect("layout root") {
+            crate::layout::LayoutNode::Split { fraction, .. } => {
+                assert!(
+                    (fraction - 0.3).abs() < 0.05,
+                    "AccessKit splitter value must reach Book.layouts: {fraction}"
+                );
+            }
+            other => panic!("expected a split, got {other:?}"),
+        }
+    }
+
+    /// Closing one of two tabs that show the same editor buffer must keep the
+    /// buffer for the surviving tab, exactly like `harness_pane` close.
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    fn accesskit_close_keeps_a_buffer_shown_by_another_tab() {
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        let mut harness = Harness::new(&ctx);
+        harness.controls.show_more = false;
+        let path = PathBuf::from("a11y-shared-buffer.txt");
+        harness.editor_docs.insert(
+            path.clone(),
+            Ok(editor::EditorDoc::new(&path, "shared".into())),
+        );
+        let first = harness
+            .panes
+            .open_tab_at(PaneContent::Editor(path.clone()), None)
+            .expect("first editor tab");
+        let second = harness
+            .panes
+            .open_tab_at(PaneContent::Editor(path.clone()), None)
+            .expect("second editor tab");
+        let textures = load_art(&ctx, false);
+        let art = Art {
+            origin: Pos2::ZERO,
+            scale: 1.,
+            font_scale: 1.,
+            colors: Palette::new(false),
+            textures: &textures,
+        };
+        let bounds = Rect::from_min_size(Pos2::ZERO, Vec2::new(950., 700.));
+        let mut draw = |events: Vec<egui::Event>| {
+            let mut output = ctx.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(bounds),
+                    events,
+                    ..Default::default()
+                },
+                |ui| harness.paint_panes(ui, &art, bounds),
+            );
+            output.textures_delta.clear();
+        };
+        draw(Vec::new());
+        // Conversation is tab 0; the first editor tab is tab 1.
+        let dock_tab = Id::unique("egui_dock::DockArea")
+            .with((egui_dock::SurfaceIndex::main(), "surface"))
+            .with((egui_dock::NodeIndex::root(), "node"))
+            .with((1usize, "tab"));
+        draw(vec![egui::Event::AccessKitActionRequest(
+            egui::accesskit::ActionRequest {
+                action: egui::accesskit::Action::Click,
+                target_tree: egui::accesskit::TreeId::ROOT,
+                target_node: dock_tab.with("close-button").accesskit_id(),
+                data: None,
+            },
+        )]);
+        let tabs = harness.panes.tab_ids();
+        assert!(!tabs.contains(&first));
+        assert!(tabs.contains(&second));
+        assert!(
+            harness.editor_docs.contains_key(&path),
+            "the surviving tab still needs the shared editor buffer"
+        );
     }
 }

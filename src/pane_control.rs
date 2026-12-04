@@ -830,7 +830,7 @@ impl Harness {
 
     /// Terminal sessions belong to the tab id; document buffers are keyed by
     /// view. Removing the last tab for a view must drop its buffer.
-    fn release_tab_state(&mut self, id: u64, content: &PaneContent) {
+    pub(super) fn release_tab_state(&mut self, id: u64, content: &PaneContent) {
         self.terminals.remove(&id);
         self.terminal_drafts.remove(&id);
         if self.terminal_settings == Some(id) {
@@ -859,7 +859,7 @@ impl Harness {
     }
 }
 
-fn view_name(content: &PaneContent) -> String {
+pub(super) fn view_name(content: &PaneContent) -> String {
     match content {
         PaneContent::Conversation => "conversation".into(),
         PaneContent::Diff => "diff".into(),

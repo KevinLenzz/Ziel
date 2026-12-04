@@ -60,6 +60,14 @@ Web 不显示桌面窗口控制，左上角提供可点击或触摸的侧栏开�
 
 **布局按会话保存**：每个会话（按根 thread 区分）分别记录自己的分屏结构、分隔比例、标签页与焦点，切换会话时加载各自的布局。原生写入 `sessions-v1/metadata.json` 的 `layouts`，Web 只暂存在当前标签页 `sessionStorage`；它属于会话状态而非配置，不写 TOML，也不用服务器存储或持久浏览器存储。拖动分隔线时写入会短暂延迟，避免频繁落盘。恢复时会校验布局：必须恰好一个主对话标签页；已失效的文件、适配器或提示词标签会被丢弃；文档标签只保存工作区相对路径并按需重新读取（不读取工作区外文件，也不重读附件）。布局不可用时回退为单个主对话 pane，且不会损坏会话数据；切换会话会释放该 dock 的终端 PTY 与连接草稿，因此终端标签恢复后需重新连接；删除会话会同时清理其布局。
 
+## 无障碍与外部 agent
+
+原生 Linux 通过 eframe 的 `accesskit` feature 接入 AccessKit，`accesskit_winit` 再启动 `accesskit_unix` 的 AT-SPI 桥，窗口会以 `window → tab / treeitem / button / textfield` 等角色出现在辅助功能树中。默认 egui 控件自动带角色；自绘控件（侧栏分组与会话行、节点行、文件树行、输入栏图标按钮、主题卡片、代码块复制、来源链接等）在 `src/a11y.rs` 中补上名称、选中／展开状态和语义动作。侧栏分组与节点可语义点击展开／折叠；文件树行由语义层转成与鼠标相同的打开文件／展开目录动作；输入框支持 `SetValue`，因此外部工具可直接写入草稿；侧栏收起时还保留一个不可见的「展开侧边栏」按钮，激活后固定侧栏，让无法悬停的 agent 也能进入侧栏。`agent-desktop snapshot/click/set-value` 已验证可以展开侧栏、打开会话、展开文件树、打开文件并填写消息输入框。
+
+外部 AccessKit 对 pane 的操作（激活 tab、关闭 tab、拖动分隔条）直接修改 egui_dock，但每帧绘制后由同一个 `PaneTree` 快照写回 `Book.layouts`；关闭 tab 的运行时/缓存清理复用 `harness_pane` 的共享规则（最后一个显示该视图的 tab 关闭时才释放共享缓冲区）。tab 与关闭按钮的 AccessKit 描述带稳定 pane id 和 view 类型，外部 agent 可据此与 `harness_pane list` 的 id 对齐。
+
+Linux 桌面可能默认关闭辅助功能（KDE 下 `org.a11y.Status IsEnabled` 为 `false`）；此时 AccessKit 按平台策略不注册到 AT-SPI 总线。先启动屏幕阅读器（例如 Orca）或在系统设置中开启辅助功能，再启动或重新聚焦 Ziel，外部 agent 才能看到完整窗口树。Web 后端没有 AccessKit，仍使用 `src/a11y_web.rs` 的视觉隐藏 ARIA 树，只镜像 pane 与标签页结构。
+
 ## Agent runtime、通知、文件树与 Markdown
 
 - **Agent runtime**：独立的 [`ziel-agent-core`](crates/ziel-agent-core/README.md) 用 [`rig`](https://github.com/0xplaygrounds/rig) 驱动流式生成，原生和浏览器 Rust 宿主可直接依赖它。宿主提供端点、消息、异步工具和执行器；内核管理流、工具回合、提交边界以及取消信号，不依赖 Ziel 界面或存储。`src/agent_runtime.rs` 将内核接入 Ziel 的任务调度、附件回退、分屏和事件流。模型目录、`Book`、JSONL 和压缩仍由 Ziel 管理。编排借鉴了 Pi 的独立内核、Emdash 的任务与宿主隔离，以及 Hermes 的上下文指令和模型分工；本功能不需要外部 CLI 或常驻服务。

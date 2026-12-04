@@ -179,6 +179,7 @@ pub(crate) fn show(
                     .desired_rows(1)
                     .layouter(&mut layouter);
                 let response = ui.add(edit);
+                let response = response.accessible_name(i18n::t(lang, Key::A11yCodeBlock));
                 crate::clipboard::edit_menu(&response, art.scale);
             });
         });
@@ -225,13 +226,15 @@ fn copy_button(ui: &mut Ui, art: &Art<'_>, theme: CodeTheme, lang: Lang, code: &
         ui.ctx().copy_text(code.to_owned());
         ui.memory_mut(|memory| memory.data.insert_temp(copied_at_id, now));
     }
+    let copy_label = if copied {
+        i18n::t(lang, Key::CodeCopied)
+    } else {
+        i18n::t(lang, Key::CopyCode)
+    };
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, copy_label));
     response
         .on_hover_cursor(egui::CursorIcon::PointingHand)
-        .on_hover_text(if copied {
-            i18n::t(lang, Key::CodeCopied)
-        } else {
-            i18n::t(lang, Key::CopyCode)
-        });
+        .on_hover_text(copy_label);
 }
 
 fn themed_icon(ctx: &egui::Context, icon: Icon, color: Color32) -> egui::TextureHandle {

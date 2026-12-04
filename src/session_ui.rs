@@ -475,6 +475,9 @@ fn theme_card(
             egui::StrokeKind::Inside,
         );
     }
+    response.widget_info(|| {
+        egui::WidgetInfo::selected(egui::Role::RadioButton, true, selected, kind.full_label())
+    });
     response
         .on_hover_cursor(egui::CursorIcon::PointingHand)
         .on_hover_text(kind.full_label())
@@ -747,6 +750,7 @@ impl Harness {
                 crate::HeaderCreate {
                     session: &tip,
                     node: Some(i18n::t(lang, Key::CreateNodeHint)),
+                    level: 1,
                 },
                 Some(crate::HeaderArchive {
                     swipe,
@@ -2248,14 +2252,19 @@ impl Harness {
                 changed = true;
             }
             let mut executable = self.book.desktop.executable.clone();
-            crate::widgets::labeled_input(ui, i18n::t(lang, Key::DesktopExecutable), |ui| {
-                let response = ui.add(
-                    egui::TextEdit::singleline(&mut executable)
-                        .desired_width(f32::INFINITY)
-                        .hint_text(i18n::t(lang, Key::DesktopExecutableHint)),
-                );
-                crate::clipboard::edit_menu(&response, scale);
-            });
+            crate::widgets::labeled_input(
+                ui,
+                i18n::t(lang, Key::DesktopExecutable),
+                |ui, label_id| {
+                    let response = ui.add(
+                        egui::TextEdit::singleline(&mut executable)
+                            .desired_width(f32::INFINITY)
+                            .hint_text(i18n::t(lang, Key::DesktopExecutableHint)),
+                    );
+                    let response = response.labelled_by(label_id);
+                    crate::clipboard::edit_menu(&response, scale);
+                },
+            );
             if executable != self.book.desktop.executable {
                 self.book.desktop.executable = executable;
                 changed = true;
@@ -2349,13 +2358,13 @@ impl Harness {
                             active = Some(provider.id);
                             changed = true;
                         }
-                        changed |= ui
-                            .add(
-                                egui::TextEdit::singleline(&mut provider.name)
-                                    .desired_width(140.)
-                                    .hint_text(i18n::t(lang, Key::ProviderName)),
-                            )
-                            .changed();
+                        let name = ui.add(
+                            egui::TextEdit::singleline(&mut provider.name)
+                                .desired_width(140.)
+                                .hint_text(i18n::t(lang, Key::ProviderName)),
+                        );
+                        let name = name.accessible_name(i18n::t(lang, Key::ProviderName));
+                        changed |= name.changed();
                         let actions = adapter_actions(ui, lang, AdapterScript::Image(provider.id));
                         edit = edit.or(actions.edit);
                         if actions.docs {
@@ -2365,24 +2374,33 @@ impl Harness {
                             remove = Some(provider.id);
                         }
                     });
-                    changed |= labeled_input(ui, i18n::t(lang, Key::WebEndpoint), |ui| {
-                        ui.add(
-                            egui::TextEdit::singleline(&mut provider.endpoint).desired_width(360.),
-                        )
-                        .changed()
-                    });
-                    changed |= labeled_input(ui, i18n::t(lang, Key::WebApiSecret), |ui| {
-                        ui.add(
-                            egui::TextEdit::singleline(&mut provider.api_key)
-                                .password(true)
-                                .desired_width(260.),
-                        )
-                        .changed()
-                    });
-                    changed |= labeled_input(ui, i18n::t(lang, Key::ProviderModel), |ui| {
-                        ui.add(egui::TextEdit::singleline(&mut provider.model).desired_width(220.))
-                            .changed()
-                    });
+                    changed |=
+                        labeled_input(ui, i18n::t(lang, Key::WebEndpoint), |ui, label_id| {
+                            let field = ui.add(
+                                egui::TextEdit::singleline(&mut provider.endpoint)
+                                    .desired_width(360.),
+                            );
+                            let field = field.labelled_by(label_id);
+                            field.changed()
+                        });
+                    changed |=
+                        labeled_input(ui, i18n::t(lang, Key::WebApiSecret), |ui, label_id| {
+                            let field = ui.add(
+                                egui::TextEdit::singleline(&mut provider.api_key)
+                                    .password(true)
+                                    .desired_width(260.),
+                            );
+                            let field = field.labelled_by(label_id);
+                            field.changed()
+                        });
+                    changed |=
+                        labeled_input(ui, i18n::t(lang, Key::ProviderModel), |ui, label_id| {
+                            let field = ui.add(
+                                egui::TextEdit::singleline(&mut provider.model).desired_width(220.),
+                            );
+                            let field = field.labelled_by(label_id);
+                            field.changed()
+                        });
                 });
             });
         }
@@ -2465,20 +2483,21 @@ impl Harness {
                             active = Some(provider.id);
                             changed = true;
                         }
-                        changed |= ui
-                            .add(
-                                egui::TextEdit::singleline(&mut provider.name)
-                                    .desired_width(140.)
-                                    .hint_text(i18n::t(lang, Key::ProviderName)),
-                            )
-                            .changed();
-                        changed |= ui
-                            .add(
-                                egui::TextEdit::singleline(&mut provider.extensions)
-                                    .desired_width(180.)
-                                    .hint_text(i18n::t(lang, Key::DocExtensions)),
-                            )
-                            .changed();
+                        let name = ui.add(
+                            egui::TextEdit::singleline(&mut provider.name)
+                                .desired_width(140.)
+                                .hint_text(i18n::t(lang, Key::ProviderName)),
+                        );
+                        let name = name.accessible_name(i18n::t(lang, Key::ProviderName));
+                        changed |= name.changed();
+                        let extensions = ui.add(
+                            egui::TextEdit::singleline(&mut provider.extensions)
+                                .desired_width(180.)
+                                .hint_text(i18n::t(lang, Key::DocExtensions)),
+                        );
+                        let extensions =
+                            extensions.accessible_name(i18n::t(lang, Key::DocExtensions));
+                        changed |= extensions.changed();
                         let actions =
                             adapter_actions(ui, lang, AdapterScript::Document(provider.id));
                         edit = edit.or(actions.edit);
@@ -2489,24 +2508,33 @@ impl Harness {
                             remove = Some(provider.id);
                         }
                     });
-                    changed |= labeled_input(ui, i18n::t(lang, Key::WebEndpoint), |ui| {
-                        ui.add(
-                            egui::TextEdit::singleline(&mut provider.endpoint).desired_width(360.),
-                        )
-                        .changed()
-                    });
-                    changed |= labeled_input(ui, i18n::t(lang, Key::WebApiSecret), |ui| {
-                        ui.add(
-                            egui::TextEdit::singleline(&mut provider.api_key)
-                                .password(true)
-                                .desired_width(260.),
-                        )
-                        .changed()
-                    });
-                    changed |= labeled_input(ui, i18n::t(lang, Key::ProviderModel), |ui| {
-                        ui.add(egui::TextEdit::singleline(&mut provider.model).desired_width(220.))
-                            .changed()
-                    });
+                    changed |=
+                        labeled_input(ui, i18n::t(lang, Key::WebEndpoint), |ui, label_id| {
+                            let field = ui.add(
+                                egui::TextEdit::singleline(&mut provider.endpoint)
+                                    .desired_width(360.),
+                            );
+                            let field = field.labelled_by(label_id);
+                            field.changed()
+                        });
+                    changed |=
+                        labeled_input(ui, i18n::t(lang, Key::WebApiSecret), |ui, label_id| {
+                            let field = ui.add(
+                                egui::TextEdit::singleline(&mut provider.api_key)
+                                    .password(true)
+                                    .desired_width(260.),
+                            );
+                            let field = field.labelled_by(label_id);
+                            field.changed()
+                        });
+                    changed |=
+                        labeled_input(ui, i18n::t(lang, Key::ProviderModel), |ui, label_id| {
+                            let field = ui.add(
+                                egui::TextEdit::singleline(&mut provider.model).desired_width(220.),
+                            );
+                            let field = field.labelled_by(label_id);
+                            field.changed()
+                        });
                 });
             });
         }
@@ -2582,11 +2610,12 @@ impl Harness {
         ] {
             ui.heading(i18n::t(lang, title));
             if kind == crate::websearch::WebKind::Fetch {
-                labeled_input(ui, i18n::t(lang, Key::WebTestUrl), |ui| {
-                    ui.add(
+                labeled_input(ui, i18n::t(lang, Key::WebTestUrl), |ui, label_id| {
+                    let field = ui.add(
                         egui::TextEdit::singleline(&mut self.controls.web_test_url)
                             .desired_width(360.),
                     );
+                    field.labelled_by(label_id);
                 });
                 ui.weak(i18n::t(lang, Key::WebTestUrlHint));
             }
@@ -2598,9 +2627,11 @@ impl Harness {
             {
                 ui.group(|ui| {
                     labeled_row(ui, button_row_height(ui), |ui| {
-                        changed |= ui
-                            .add(egui::TextEdit::singleline(&mut provider.name).desired_width(180.))
-                            .changed();
+                        let name = ui.add(
+                            egui::TextEdit::singleline(&mut provider.name).desired_width(180.),
+                        );
+                        let name = name.accessible_name(i18n::t(lang, Key::ProviderName));
+                        changed |= name.changed();
                         if ui.button(i18n::t(lang, Key::WebTest)).clicked() {
                             test_request = Some(provider.clone());
                         }
@@ -2613,20 +2644,25 @@ impl Harness {
                             remove = Some(provider.id);
                         }
                     });
-                    changed |= labeled_input(ui, i18n::t(lang, Key::WebEndpoint), |ui| {
-                        ui.add(
-                            egui::TextEdit::singleline(&mut provider.endpoint).desired_width(360.),
-                        )
-                        .changed()
-                    });
-                    changed |= labeled_input(ui, i18n::t(lang, Key::WebApiSecret), |ui| {
-                        ui.add(
-                            egui::TextEdit::singleline(&mut provider.api_key)
-                                .password(true)
-                                .desired_width(260.),
-                        )
-                        .changed()
-                    });
+                    changed |=
+                        labeled_input(ui, i18n::t(lang, Key::WebEndpoint), |ui, label_id| {
+                            let field = ui.add(
+                                egui::TextEdit::singleline(&mut provider.endpoint)
+                                    .desired_width(360.),
+                            );
+                            let field = field.labelled_by(label_id);
+                            field.changed()
+                        });
+                    changed |=
+                        labeled_input(ui, i18n::t(lang, Key::WebApiSecret), |ui, label_id| {
+                            let field = ui.add(
+                                egui::TextEdit::singleline(&mut provider.api_key)
+                                    .password(true)
+                                    .desired_width(260.),
+                            );
+                            let field = field.labelled_by(label_id);
+                            field.changed()
+                        });
                     if test_running == Some(provider.id) {
                         ui.weak(i18n::t(lang, Key::WebTestRunning));
                     }
@@ -2736,13 +2772,14 @@ impl Harness {
             guide = true;
         }
         let mut changed = false;
-        changed |= labeled_input(ui, i18n::t(lang, Key::VoiceLanguage), |ui| {
-            ui.add(
+        changed |= labeled_input(ui, i18n::t(lang, Key::VoiceLanguage), |ui, label_id| {
+            let field = ui.add(
                 egui::TextEdit::singleline(&mut self.book.voice_language)
                     .hint_text(i18n::t(lang, Key::VoiceLanguageAuto))
                     .desired_width(120.),
-            )
-            .changed()
+            );
+            let field = field.labelled_by(label_id);
+            field.changed()
         });
         ui.weak(i18n::t(lang, Key::VoiceLanguageHint));
         ui.weak(i18n::t(lang, Key::VoiceTestHint));
@@ -2758,9 +2795,10 @@ impl Harness {
         for provider in self.book.voice_providers.iter_mut() {
             ui.group(|ui| {
                 labeled_row(ui, button_row_height(ui), |ui| {
-                    changed |= ui
-                        .add(egui::TextEdit::singleline(&mut provider.name).desired_width(180.))
-                        .changed();
+                    let name =
+                        ui.add(egui::TextEdit::singleline(&mut provider.name).desired_width(180.));
+                    let name = name.accessible_name(i18n::t(lang, Key::ProviderName));
+                    changed |= name.changed();
                     if active_id == Some(provider.id) {
                         ui.weak(i18n::t(lang, Key::VoiceActive));
                     }
@@ -2776,17 +2814,21 @@ impl Harness {
                         remove = Some(provider.id);
                     }
                 });
-                changed |= labeled_input(ui, i18n::t(lang, Key::WebEndpoint), |ui| {
-                    ui.add(egui::TextEdit::singleline(&mut provider.endpoint).desired_width(360.))
-                        .changed()
+                changed |= labeled_input(ui, i18n::t(lang, Key::WebEndpoint), |ui, label_id| {
+                    let field = ui.add(
+                        egui::TextEdit::singleline(&mut provider.endpoint).desired_width(360.),
+                    );
+                    let field = field.labelled_by(label_id);
+                    field.changed()
                 });
-                changed |= labeled_input(ui, i18n::t(lang, Key::WebApiSecret), |ui| {
-                    ui.add(
+                changed |= labeled_input(ui, i18n::t(lang, Key::WebApiSecret), |ui, label_id| {
+                    let field = ui.add(
                         egui::TextEdit::singleline(&mut provider.api_key)
                             .password(true)
                             .desired_width(260.),
-                    )
-                    .changed()
+                    );
+                    let field = field.labelled_by(label_id);
+                    field.changed()
                 });
                 if test_running == Some(provider.id) {
                     ui.weak(i18n::t(lang, Key::VoiceTestRunning));
@@ -3028,6 +3070,7 @@ impl Harness {
                             .desired_rows(12)
                             .desired_width(f32::INFINITY),
                     );
+                    let editor = editor.accessible_name(i18n::t(lang, Key::ConfigTitle));
                     clipboard::edit_menu(&editor, scale);
                 });
             let _ = editor;
@@ -3048,13 +3091,14 @@ impl Harness {
                     i18n::t(lang, Key::ConfigAiNoModel),
                 );
             }
-            labeled_input(ui, i18n::t(lang, Key::ConfigAiRequest), |ui| {
+            labeled_input(ui, i18n::t(lang, Key::ConfigAiRequest), |ui, label_id| {
                 let request = ui.add(
                     egui::TextEdit::multiline(&mut state.ai_request)
                         .desired_rows(2)
                         .desired_width(f32::INFINITY)
                         .hint_text(i18n::t(lang, Key::ConfigAiRequestHint)),
                 );
+                let request = request.labelled_by(label_id);
                 clipboard::edit_menu(&request, scale);
             });
             let running = state.ai.as_ref().is_some_and(|ai| !ai.done);
@@ -3606,6 +3650,7 @@ impl Harness {
                         .desired_width(160.)
                         .hint_text("新分支名称"),
                 );
+                let branch = branch.accessible_name("新分支名称");
                 clipboard::edit_menu(&branch, scale);
                 if ui.button("从当前历史分叉").clicked() {
                     let old = self.active_thread();
@@ -3657,6 +3702,7 @@ impl Harness {
                 .desired_rows(2)
                 .hint_text("子代理任务"),
         );
+        let delegation = delegation.accessible_name("子代理任务");
         clipboard::edit_menu(&delegation, scale);
         if ui.button("委派给仅聊天子代理").clicked() && !self.controls.delegation.trim().is_empty()
         {
@@ -3714,6 +3760,7 @@ impl Harness {
         let peer = ui.add(
             egui::TextEdit::singleline(&mut self.controls.peer_message).hint_text("发给同伴的消息"),
         );
+        let peer = peer.accessible_name("发给同伴的消息");
         clipboard::edit_menu(&peer, scale);
         if ui.button("发送会话消息").clicked()
             && let Some(target) = self.controls.peer
@@ -3924,12 +3971,15 @@ impl Harness {
             ui.push_id(("provider-row", index), |ui| {
                 ui.label(format!("{} {}", i18n::t(lang, Key::Provider), index + 1));
                 let previous_id = provider.endpoint_id();
-                let base_changed = labeled_input(ui, i18n::t(lang, Key::ModelBaseUrl), |ui| {
-                    let response =
-                        ui.add(egui::TextEdit::singleline(&mut provider.base).desired_width(360.));
-                    clipboard::edit_menu(&response, scale);
-                    response.changed()
-                });
+                let base_changed =
+                    labeled_input(ui, i18n::t(lang, Key::ModelBaseUrl), |ui, label_id| {
+                        let response = ui.add(
+                            egui::TextEdit::singleline(&mut provider.base).desired_width(360.),
+                        );
+                        let response = response.labelled_by(label_id);
+                        clipboard::edit_menu(&response, scale);
+                        response.changed()
+                    });
                 let current_id = if base_changed {
                     provider.endpoint_id()
                 } else {
@@ -3944,13 +3994,14 @@ impl Harness {
                     }
                 }
                 changed |= base_changed;
-                changed |= labeled_input(ui, i18n::t(lang, Key::WebApiSecret), |ui| {
+                changed |= labeled_input(ui, i18n::t(lang, Key::WebApiSecret), |ui, label_id| {
                     let response = ui.add_enabled(
                         current_id.is_some(),
                         egui::TextEdit::singleline(&mut provider.api_key)
                             .password(true)
                             .desired_width(360.),
                     );
+                    let response = response.labelled_by(label_id);
                     clipboard::edit_menu(&response, scale);
                     if response.changed()
                         && let Some(id) = &current_id
@@ -4523,6 +4574,7 @@ impl Harness {
                     ui.label(format!("{}：{owner}", i18n::t(lang, Key::Ownership)));
                     let title_edit =
                         ui.add(egui::TextEdit::singleline(title).hint_text("会话名称（可留空）"));
+                    let title_edit = title_edit.accessible_name("会话名称（可留空）");
                     clipboard::edit_menu(&title_edit, art.scale);
                     if *workspace == CHAT_CONTAINER {
                         ui.button(i18n::t(lang, Key::CreateChatSession))
@@ -4540,6 +4592,7 @@ impl Harness {
                 Dialog::NewWorkspace { title, path, error } => {
                     let title_edit =
                         ui.add(egui::TextEdit::singleline(title).hint_text("工作区名称（必填）"));
+                    let title_edit = title_edit.accessible_name("工作区名称（必填）");
                     clipboard::edit_menu(&title_edit, art.scale);
                     if session_worktree::available() {
                         labeled_row(ui, button_row_height(ui), |ui| {
@@ -4547,6 +4600,7 @@ impl Harness {
                                 egui::TextEdit::singleline(path)
                                     .hint_text("本机工作区根目录（可选）"),
                             );
+                            let path_edit = path_edit.accessible_name("本机工作区根目录（可选）");
                             clipboard::edit_menu(&path_edit, art.scale);
                             #[cfg(not(target_arch = "wasm32"))]
                             if ui.button(i18n::t(lang, Key::ChooseFolder)).clicked() {
@@ -4714,27 +4768,30 @@ impl Harness {
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 ui.label(format!("{}：{workspace}", i18n::t(lang, Key::Ownership)));
-                labeled_input(ui, i18n::t(lang, Key::NodeName), |ui| {
+                labeled_input(ui, i18n::t(lang, Key::NodeName), |ui, label_id| {
                     let edit = ui.add(
                         egui::TextEdit::singleline(&mut draft.title)
                             .hint_text(i18n::t(lang, Key::NodeNameHint)),
                     );
+                    let edit = edit.labelled_by(label_id);
                     clipboard::edit_menu(&edit, scale);
                 });
-                labeled_input(ui, i18n::t(lang, Key::NodeFolder), |ui| {
+                labeled_input(ui, i18n::t(lang, Key::NodeFolder), |ui, label_id| {
                     let edit = ui.add(
                         egui::TextEdit::singleline(&mut draft.folder)
                             .hint_text(i18n::t(lang, Key::NodeFolderHint)),
                     );
+                    let edit = edit.labelled_by(label_id);
                     clipboard::edit_menu(&edit, scale);
                 });
-                labeled_input(ui, i18n::t(lang, Key::NodePrompt), |ui| {
+                labeled_input(ui, i18n::t(lang, Key::NodePrompt), |ui, label_id| {
                     let edit = ui.add(
                         egui::TextEdit::multiline(&mut draft.prompt)
                             .desired_rows(4)
                             .desired_width(f32::INFINITY)
                             .hint_text(i18n::t(lang, Key::NodePromptHint)),
                     );
+                    let edit = edit.labelled_by(label_id);
                     clipboard::edit_menu(&edit, scale);
                 });
                 ui.checkbox(&mut draft.repo, i18n::t(lang, Key::NodeRepo));
@@ -4782,20 +4839,26 @@ impl Harness {
                 }
                 ui.separator();
                 ui.strong(i18n::t(lang, Key::NodeTemplateAddTitle));
-                labeled_input(ui, i18n::t(lang, Key::NodeTemplateName), |ui| {
-                    ui.add(
+                labeled_input(ui, i18n::t(lang, Key::NodeTemplateName), |ui, label_id| {
+                    let edit = ui.add(
                         egui::TextEdit::singleline(&mut draft.template_name)
                             .hint_text(i18n::t(lang, Key::NodeTemplateNameHint)),
                     );
+                    edit.labelled_by(label_id);
                 });
-                labeled_input(ui, i18n::t(lang, Key::NodeTemplatePrompt), |ui| {
-                    ui.add(
-                        egui::TextEdit::multiline(&mut draft.template_prompt)
-                            .desired_rows(2)
-                            .desired_width(f32::INFINITY)
-                            .hint_text(i18n::t(lang, Key::NodeTemplatePromptHint)),
-                    );
-                });
+                labeled_input(
+                    ui,
+                    i18n::t(lang, Key::NodeTemplatePrompt),
+                    |ui, label_id| {
+                        let edit = ui.add(
+                            egui::TextEdit::multiline(&mut draft.template_prompt)
+                                .desired_rows(2)
+                                .desired_width(f32::INFINITY)
+                                .hint_text(i18n::t(lang, Key::NodeTemplatePromptHint)),
+                        );
+                        edit.labelled_by(label_id);
+                    },
+                );
                 if ui.button(i18n::t(lang, Key::NodeTemplateAdd)).clicked() {
                     add_template = true;
                 }

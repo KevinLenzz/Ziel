@@ -86,6 +86,7 @@ impl Pair {
                     .font(font.clone())
                     .hint_text("Question"),
             );
+            let question = question.accessible_name(i18n::t(lang, Key::A11yQuestion));
             clipboard::edit_menu(&question, art.scale);
             let answer = ui.add(
                 egui::TextEdit::multiline(&mut self.answer)
@@ -93,6 +94,7 @@ impl Pair {
                     .font(font)
                     .hint_text("Answer"),
             );
+            let answer = answer.accessible_name(i18n::t(lang, Key::A11yAnswer));
             clipboard::edit_menu(&answer, art.scale);
             starts.question = Some(question.rect.top());
             starts.answer = Some(answer.rect.top());
@@ -102,8 +104,9 @@ impl Pair {
                 starts.question = Some(
                     ui.with_layout(egui::Layout::right_to_left(Align::Min), |ui| {
                         egui::Frame::NONE
-                            .fill(colors.divider)
-                            .corner_radius(18)
+                            .fill(colors.sidebar)
+                            .stroke(egui::Stroke::new(2., colors.ink))
+                            .corner_radius(0)
                             .inner_margin(10)
                             .show(ui, |ui| {
                                 ui.set_max_width(ui.available_width() * 0.8);
@@ -181,18 +184,17 @@ impl Pair {
                 } else {
                     "eye-off"
                 };
-                if art
-                    .flow_button(ui, "visibility", visibility, 24., "显示或隐藏问答")
-                    .clicked()
-                {
+                let visibility_button =
+                    art.flow_button(ui, "visibility", visibility, 24., "显示或隐藏问答");
+                crate::a11y::toggle(&visibility_button, "显示或隐藏问答", self.hidden);
+                if visibility_button.clicked() {
                     self.hidden = !self.hidden;
                     self.editing = false;
                     changed = true;
                 }
-                if art
-                    .flow_button(ui, "bookmark", "bookmark", 24., "加入或取消书签")
-                    .clicked()
-                {
+                let bookmark = art.flow_button(ui, "bookmark", "bookmark", 24., "加入或取消书签");
+                crate::a11y::toggle(&bookmark, "加入或取消书签", self.bookmarked);
+                if bookmark.clicked() {
                     self.bookmarked = !self.bookmarked;
                     changed = true;
                 }
@@ -201,10 +203,9 @@ impl Pair {
                 } else {
                     "编辑问答"
                 };
-                if art
-                    .flow_button(ui, "edit", "edit-3", 24., edit_tip)
-                    .clicked()
-                {
+                let edit = art.flow_button(ui, "edit", "edit-3", 24., edit_tip);
+                crate::a11y::toggle(&edit, edit_tip, self.editing);
+                if edit.clicked() {
                     self.editing = !self.editing;
                     changed |= self.hidden;
                     self.hidden = false;
@@ -362,13 +363,25 @@ impl Pair {
                     } else {
                         format!("{}\n{}", source.title.trim(), source.url)
                     };
+                    let source_label = if source.title.trim().is_empty() {
+                        source.url.as_str()
+                    } else {
+                        source.title.trim()
+                    };
+                    crate::a11y::link(&response, source_label, &source.url);
+                    let a11y_click = ui.input(|input| {
+                        input.has_accesskit_action_request(
+                            response.id,
+                            egui::accesskit::Action::Click,
+                        )
+                    });
                     let response = if ctrl {
                         response.on_hover_cursor(egui::CursorIcon::PointingHand)
                     } else {
                         response
                     };
                     let response = response.on_hover_text(hover);
-                    if ctrl && response.clicked() {
+                    if response.clicked() && (ctrl || a11y_click) {
                         opened = Some(PairAction::OpenSource(source.url.clone()));
                     }
                 }
@@ -850,8 +863,9 @@ fn show_pending(
         starts.question = Some(ui.cursor().top());
         ui.with_layout(egui::Layout::right_to_left(Align::Min), |ui| {
             egui::Frame::NONE
-                .fill(colors.divider)
-                .corner_radius(18)
+                .fill(colors.sidebar)
+                .stroke(egui::Stroke::new(2., colors.ink))
+                .corner_radius(0)
                 .inner_margin(10)
                 .show(ui, |ui| {
                     ui.set_max_width(ui.available_width() * 0.8);
@@ -902,9 +916,9 @@ fn show_pending(
                 }
                 let mut stop = false;
                 ui.horizontal(|ui| {
-                    let rect = ui
-                        .allocate_exact_size(Vec2::splat(24. * art.scale), egui::Sense::hover())
-                        .0;
+                    let (rect, spinner) =
+                        ui.allocate_exact_size(Vec2::splat(24. * art.scale), egui::Sense::hover());
+                    crate::a11y::progress(&spinner, i18n::t(lang, Key::A11yGenerating));
                     let ctx = ui.ctx().clone();
                     let angle =
                         ctx.input(|i| (i.time.rem_euclid(1.) * std::f64::consts::TAU) as f32);

@@ -99,6 +99,10 @@ impl ThemeKind {
                 ink: rgb(0x4C4F69),
                 muted: rgb(0x6C6F85),
                 divider: rgb(0xBCB0CC),
+                accent: rgb(0xD20F39),
+                accent_secondary: rgb(0x1E66F5),
+                accent_tertiary: rgb(0xDF8E1D),
+                shadow: rgb(0x4C4F69),
             },
             Self::Frappe => Palette {
                 paper: rgb(0x303446),
@@ -106,6 +110,10 @@ impl ThemeKind {
                 ink: rgb(0xC6D0F5),
                 muted: rgb(0xA5ADCE),
                 divider: rgb(0x51576D),
+                accent: rgb(0xE78284),
+                accent_secondary: rgb(0x8CAAEE),
+                accent_tertiary: rgb(0xE5C890),
+                shadow: rgb(0x181926),
             },
             Self::Macchiato => Palette {
                 paper: rgb(0x24273A),
@@ -113,6 +121,10 @@ impl ThemeKind {
                 ink: rgb(0xCAD3F5),
                 muted: rgb(0xA5ADCB),
                 divider: rgb(0x494D64),
+                accent: rgb(0xED8796),
+                accent_secondary: rgb(0x8AADF4),
+                accent_tertiary: rgb(0xEED49F),
+                shadow: rgb(0x11131C),
             },
             Self::Mocha => Palette {
                 paper: rgb(0x1E1E2E),
@@ -120,6 +132,10 @@ impl ThemeKind {
                 ink: rgb(0xCDD6F4),
                 muted: rgb(0xA6ADC8),
                 divider: rgb(0x45475A),
+                accent: rgb(0xF38BA8),
+                accent_secondary: rgb(0x89B4FA),
+                accent_tertiary: rgb(0xF9E2AF),
+                shadow: rgb(0x0B0B12),
             },
         }
     }
@@ -329,6 +345,12 @@ impl CodeTheme {
 }
 
 /// The paper / ink color roles shared by every widget and painter.
+///
+/// `paper` / `sidebar` / `ink` / `muted` / `divider` are the neutral grid every
+/// surface is built from. The three `accent_*` roles are the Bauhaus primaries
+/// (red, blue, yellow): they are used sparingly for geometric marks, active
+/// rules and semantic colors, and never as body text color. `shadow` is the
+/// solid color of the hard, unblurred offset shadows used by floating surfaces.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Palette {
     pub(crate) paper: Color32,
@@ -336,25 +358,42 @@ pub(crate) struct Palette {
     pub(crate) ink: Color32,
     pub(crate) muted: Color32,
     pub(crate) divider: Color32,
+    /// Primary accent (red): destructive text, geometric marks, active rules.
+    pub(crate) accent: Color32,
+    /// Secondary accent (blue): links and informational marks.
+    pub(crate) accent_secondary: Color32,
+    /// Tertiary accent (yellow): warnings and highlight marks.
+    pub(crate) accent_tertiary: Color32,
+    /// Solid fill of hard offset shadows; deliberately not translucent so the
+    /// block reads as a printed shape instead of a soft glow.
+    pub(crate) shadow: Color32,
 }
 
 impl Palette {
     pub(crate) fn new(dark: bool) -> Self {
         if dark {
             Self {
-                paper: Color32::from_gray(24),
-                sidebar: Color32::from_gray(40),
-                ink: Color32::from_gray(240),
-                muted: Color32::from_gray(153),
-                divider: Color32::from_gray(84),
+                paper: Color32::from_rgb(0x16, 0x16, 0x14),
+                sidebar: Color32::from_rgb(0x22, 0x21, 0x1E),
+                ink: Color32::from_rgb(0xF2, 0xEE, 0xE4),
+                muted: Color32::from_rgb(0x9C, 0x97, 0x8C),
+                divider: Color32::from_rgb(0x4A, 0x47, 0x41),
+                accent: Color32::from_rgb(0xE0, 0x4B, 0x3E),
+                accent_secondary: Color32::from_rgb(0x5B, 0x8D, 0xE0),
+                accent_tertiary: Color32::from_rgb(0xE8, 0xB1, 0x0E),
+                shadow: Color32::from_rgb(0x00, 0x00, 0x00),
             }
         } else {
             Self {
-                paper: Color32::WHITE,
-                sidebar: Color32::from_rgb(235, 234, 234),
-                ink: Color32::BLACK,
-                muted: Color32::from_gray(148),
-                divider: Color32::from_rgb(177, 178, 181),
+                paper: Color32::from_rgb(0xF4, 0xF1, 0xEA),
+                sidebar: Color32::from_rgb(0xE7, 0xE2, 0xD8),
+                ink: Color32::from_rgb(0x14, 0x14, 0x12),
+                muted: Color32::from_rgb(0x7A, 0x76, 0x6E),
+                divider: Color32::from_rgb(0xB9, 0xB3, 0xA7),
+                accent: Color32::from_rgb(0xD4, 0x28, 0x28),
+                accent_secondary: Color32::from_rgb(0x1D, 0x4E, 0x89),
+                accent_tertiary: Color32::from_rgb(0xE8, 0xB1, 0x0E),
+                shadow: Color32::from_rgb(0x14, 0x14, 0x12),
             }
         }
     }
@@ -421,7 +460,17 @@ pub(crate) fn text_styles(style: &mut egui::Style, font_scale: f32) {
 /// `roomy_style` still inherit the configured size.
 pub(crate) fn apply_ui_font_size(ctx: &egui::Context, font_size: f32) {
     let scale = ui_font_scale(font_size);
-    ctx.all_styles_mut(|style| text_styles(style, scale));
+    ctx.all_styles_mut(|style| {
+        text_styles(style, scale);
+        quiet_debug_overlays(style);
+    });
+}
+
+/// egui draws orange "Unaligned" guides over every non-pixel-aligned rect in
+/// debug builds. They are a developer aid, not part of the interface, so the
+/// app turns them off; they would otherwise cover the header and toolbars.
+pub(crate) fn quiet_debug_overlays(style: &mut egui::Style) {
+    style.debug.show_unaligned = false;
 }
 
 /// Derives the font multiplier from the style a scope inherited. `roomy_style`
@@ -462,12 +511,21 @@ fn visuals_from(colors: Palette) -> egui::Visuals {
     visuals.window_corner_radius = egui::CornerRadius::same(5);
     visuals.window_stroke = Stroke::new(2., colors.ink);
     visuals.window_fill = colors.paper;
-    visuals.popup_shadow = egui::epaint::Shadow {
-        offset: [0, 2],
-        blur: 8,
+    // Hard offset blocks instead of blurred glows: floating surfaces read as
+    // printed shapes laid on the paper.
+    let hard_shadow = egui::epaint::Shadow {
+        offset: [4, 4],
+        blur: 0,
         spread: 0,
-        color: Color32::from_black_alpha(36),
+        color: colors.shadow,
     };
+    visuals.popup_shadow = hard_shadow;
+    visuals.window_shadow = hard_shadow;
+    // Semantic colors come from the accent roles so warnings, links and
+    // destructive actions share one palette with the geometric marks.
+    visuals.error_fg_color = colors.accent;
+    visuals.warn_fg_color = colors.accent_tertiary;
+    visuals.hyperlink_color = colors.accent_secondary;
     visuals.selection.bg_fill =
         Color32::from_rgba_unmultiplied(colors.ink.r(), colors.ink.g(), colors.ink.b(), 72);
     visuals.selection.stroke = Stroke::new(2., colors.ink);

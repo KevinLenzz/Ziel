@@ -204,7 +204,7 @@ pub(crate) fn show(
         ui.add_sized(
             [title_width, row_height],
             egui::Label::new(
-                RichText::new(title).font(egui::TextStyle::Heading.resolve(ui.style())),
+                RichText::new(title.clone()).font(egui::TextStyle::Heading.resolve(ui.style())),
             )
             .truncate(),
         );
@@ -357,6 +357,12 @@ pub(crate) fn show(
                     },
                 )
                 .inner;
+            output
+                .response
+                .ctx
+                .accesskit_node_builder(output.response.id, |node| {
+                    node.set_label(title.clone());
+                });
             crate::clipboard::edit_menu(&output.response, art.scale);
             // Numbers come from the laid-out galley: wrapped continuations
             // get no number, so the gutter always marks real logical lines.
