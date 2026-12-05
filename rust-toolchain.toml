@@ -1,0 +1,9 @@
+[toolchain]
+# The MSRV floor comes from rig 0.47.1's requirements (Rust 1.97.1); the
+# project itself also uses edition 2024 and let chains. Keep this on the
+# current stable channel so contributors and CI share one toolchain, while
+# Cargo.toml's `rust-version` documents the actual minimum.
+channel = "stable"
+components = ["clippy", "rustfmt"]
+targets = ["wasm32-unknown-unknown"]
+profile = "minimal"

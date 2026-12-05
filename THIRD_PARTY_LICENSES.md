@@ -10,75 +10,75 @@ When a dependency offers multiple license options, Ziel relies on the permissive
 
 ## Direct dependencies
 
-| Project | Version | License | Kind |
-| --- | --- | --- | --- |
-| `arboard` | 3.7.0 | MIT OR Apache-2.0 | normal |
-| `base64` | 0.23.1 | MIT OR Apache-2.0 | normal |
-| `cfb` | 0.16.0 | MIT | normal |
-| `chrono` | 0.4.45 | MIT OR Apache-2.0 | normal |
-| `eframe` | 0.37.0 | MIT OR Apache-2.0 | normal |
-| `egui` | 0.37.0 | MIT OR Apache-2.0 | normal |
-| `egui-notify` | 0.24.0 | MIT | normal |
-| `egui_commonmark` | 0.26.0 | MIT OR Apache-2.0 | normal |
-| `egui_dock` | 0.22.0 | MIT | normal |
-| `egui_ltreeview` | 0.10.0 | MIT | normal |
-| `egui_xterm` | 0.3.0 | MIT OR Apache-2.0 | normal |
-| `ewebsock` | 0.8.0 | MIT OR Apache-2.0 | normal |
-| `formulary` | 0.3.0 | MIT OR Apache-2.0 | normal |
-| `futures` | 0.3.34 | MIT OR Apache-2.0 | normal |
-| `futures-lite` | 2.6.1 | Apache-2.0 OR MIT | normal |
-| `glob` | 0.3.4 | MIT OR Apache-2.0 | normal |
-| `hayro` | 0.9.0 | Apache-2.0 OR MIT | normal |
-| `image` | 0.25.10 | MIT OR Apache-2.0 | normal |
-| `js-sys` | 0.3.107 | MIT OR Apache-2.0 | normal |
-| `libc` | 0.2.191 | MIT OR Apache-2.0 | normal |
-| `log` | 0.4.35 | MIT OR Apache-2.0 | normal |
-| `lucide-static-svg` | 1.83.0 | MIT AND ISC | normal |
-| `mermaid-svg` | 0.7.0 | MIT | normal |
-| `pdf-extract` | 0.12.1 | MIT | normal |
-| `pulldown-cmark` | 0.13.6 | MIT | normal |
-| `pulldown-latex` | 0.8.0 | MIT | normal |
-| `regex` | 1.13.2 | MIT OR Apache-2.0 | normal |
-| `resvg` | 0.50.0 | Apache-2.0 OR MIT | normal |
-| `rfd` | 0.18.0 | MIT | normal |
-| `rhai` | 1.27.0 | MIT OR Apache-2.0 | normal |
-| `roxmltree` | 0.21.2 | MIT OR Apache-2.0 | normal |
-| `serde` | 1.0.229 | MIT OR Apache-2.0 | normal |
-| `serde_json` | 1.0.154 | MIT OR Apache-2.0 | normal |
-| `skrifa` | 0.46.2 | MIT OR Apache-2.0 | normal |
-| `tiny-skia` | 0.11.4 | BSD-3-Clause | normal |
-| `toml` | 1.2.3+spec-1.1.0 | MIT OR Apache-2.0 | normal |
-| `tungstenite` | 0.24.0 | MIT OR Apache-2.0 | dev |
-| `ureq` | 3.5.2 | MIT OR Apache-2.0 | normal |
-| `url` | 2.5.9 | MIT OR Apache-2.0 | normal |
-| `walkdir` | 2.5.1 | Unlicense/MIT | normal |
-| `wasm-bindgen` | 0.2.130 | MIT OR Apache-2.0 | normal |
-| `wasm-bindgen-futures` | 0.4.80 | MIT OR Apache-2.0 | normal |
-| `wasm-bindgen-test` | 0.3.80 | MIT OR Apache-2.0 | dev |
-| `web-sys` | 0.3.107 | MIT OR Apache-2.0 | normal |
-| `ziel-agent-core` | 0.1.0 | Workspace crate (this project) | normal |
-| `zip` | 9.9.0 | MIT | normal |
+| Project                | Version          | License                      | Kind   |
+| ---------------------- | ---------------- | ---------------------------- | ------ |
+| `arboard`              | 3.7.0            | MIT OR Apache-2.0            | normal |
+| `base64`               | 0.23.1           | MIT OR Apache-2.0            | normal |
+| `cfb`                  | 0.16.0           | MIT                          | normal |
+| `chrono`               | 0.4.45           | MIT OR Apache-2.0            | normal |
+| `eframe`               | 0.37.0           | MIT OR Apache-2.0            | normal |
+| `egui`                 | 0.37.0           | MIT OR Apache-2.0            | normal |
+| `egui-notify`          | 0.24.0           | MIT                          | normal |
+| `egui_commonmark`      | 0.26.0           | MIT OR Apache-2.0            | normal |
+| `egui_dock`            | 0.22.0           | MIT                          | normal |
+| `egui_ltreeview`       | 0.10.0           | MIT                          | normal |
+| `egui_xterm`           | 0.3.0            | MIT OR Apache-2.0            | normal |
+| `ewebsock`             | 0.8.0            | MIT OR Apache-2.0            | normal |
+| `formulary`            | 0.3.0            | MIT OR Apache-2.0            | normal |
+| `futures`              | 0.3.34           | MIT OR Apache-2.0            | normal |
+| `futures-lite`         | 2.6.1            | Apache-2.0 OR MIT            | normal |
+| `glob`                 | 0.3.4            | MIT OR Apache-2.0            | normal |
+| `hayro`                | 0.9.0            | Apache-2.0 OR MIT            | normal |
+| `image`                | 0.25.10          | MIT OR Apache-2.0            | normal |
+| `js-sys`               | 0.3.107          | MIT OR Apache-2.0            | normal |
+| `libc`                 | 0.2.191          | MIT OR Apache-2.0            | normal |
+| `log`                  | 0.4.35           | MIT OR Apache-2.0            | normal |
+| `lucide-static-svg`    | 1.83.0           | MIT AND ISC                  | normal |
+| `mermaid-svg`          | 0.7.0            | MIT                          | normal |
+| `pdf-extract`          | 0.12.1           | MIT                          | normal |
+| `pulldown-cmark`       | 0.13.6           | MIT                          | normal |
+| `pulldown-latex`       | 0.8.0            | MIT                          | normal |
+| `regex`                | 1.13.2           | MIT OR Apache-2.0            | normal |
+| `resvg`                | 0.50.0           | Apache-2.0 OR MIT            | normal |
+| `rfd`                  | 0.18.0           | MIT                          | normal |
+| `rhai`                 | 1.27.0           | MIT OR Apache-2.0            | normal |
+| `roxmltree`            | 0.21.2           | MIT OR Apache-2.0            | normal |
+| `serde`                | 1.0.229          | MIT OR Apache-2.0            | normal |
+| `serde_json`           | 1.0.154          | MIT OR Apache-2.0            | normal |
+| `skrifa`               | 0.46.2           | MIT OR Apache-2.0            | normal |
+| `tiny-skia`            | 0.11.4           | BSD-3-Clause                 | normal |
+| `toml`                 | 1.2.3+spec-1.1.0 | MIT OR Apache-2.0            | normal |
+| `tungstenite`          | 0.24.0           | MIT OR Apache-2.0            | dev    |
+| `ureq`                 | 3.5.2            | MIT OR Apache-2.0            | normal |
+| `url`                  | 2.5.9            | MIT OR Apache-2.0            | normal |
+| `walkdir`              | 2.5.1            | Unlicense/MIT                | normal |
+| `wasm-bindgen`         | 0.2.130          | MIT OR Apache-2.0            | normal |
+| `wasm-bindgen-futures` | 0.4.80           | MIT OR Apache-2.0            | normal |
+| `wasm-bindgen-test`    | 0.3.80           | MIT OR Apache-2.0            | dev    |
+| `web-sys`              | 0.3.107          | MIT OR Apache-2.0            | normal |
+| `ziel-agent-core`      | 0.1.0            | Apache-2.0 (workspace crate) | normal |
+| `zip`                  | 9.9.0            | MIT                          | normal |
 
 ## Vendored / patched dependencies
 
 The crates below live under `vendor/` and are minimally patched copies of upstream versions; the original license files remain in their directories.
 
-| Project | Version | License | Directory |
-| --- | --- | --- | --- |
-| `egui-notify` | 0.24.0 | MIT | `vendor/egui-notify` |
-| `egui_commonmark` | 0.26.0 | MIT OR Apache-2.0 | `vendor/egui_commonmark` |
-| `egui_commonmark_backend` | 0.26.0 | MIT OR Apache-2.0 | `vendor/egui_commonmark_backend` |
+| Project                   | Version | License           | Directory                        |
+| ------------------------- | ------- | ----------------- | -------------------------------- |
+| `egui-notify`             | 0.24.0  | MIT               | `vendor/egui-notify`             |
+| `egui_commonmark`         | 0.26.0  | MIT OR Apache-2.0 | `vendor/egui_commonmark`         |
+| `egui_commonmark_backend` | 0.26.0  | MIT OR Apache-2.0 | `vendor/egui_commonmark_backend` |
 
 ## Bundled fonts, icons, and assets
 
-| Asset | License / copyright | Notes |
-| --- | --- | --- |
-| STIX Two Math (`assets/fonts/STIXTwoMath-Regular.otf`) | SIL OFL 1.1; Copyright 2001-2021 The STIX Fonts Project Authors, Reserved Font Name "TM Math" | Math typesetting font; license text in `assets/fonts/STIX-Two-OFL.txt` and `licenses/OFL-1.1.txt`. |
-| Tektur (`assets/Tektur.ttf`) | SIL OFL 1.1; Copyright 2023 The Tektur Project Authors | English UI font; license text in `assets/Tektur-OFL.txt` and `licenses/OFL-1.1.txt`. |
-| Lucide icons (`lucide-static-svg`) | ISC (upstream icons, Lucide Contributors / Feather); MIT (crate code) | Textures are generated at runtime from the crate by `src/ui/icons.rs`; ISC text is in `licenses/Lucide-ISC.txt`, MIT text in `licenses/MIT.txt`. |
-| `assets/*.png` icon assets | To be confirmed; names correspond to Lucide icons | Current code generates icons through `lucide-static-svg` and does not reference these PNGs directly. Confirm their origin before release; if they come from Lucide, retain the ISC license. |
-| `assets/avatar.png` | Bundled with the project, no third-party license declared | Confirm the copyright of this avatar asset before release; if it is not project-owned, replace it with an asset you own or one under a clear license. |
-| egui default fonts (`epaint_default_fonts`) | OFL-1.1 / Ubuntu-font-1.0 / MIT; Noto/Ubuntu/Hack/Emoji Icon Font authors | Font licenses are in `licenses/OFL-1.1.txt`, `licenses/Ubuntu-font-1.0.txt`, `licenses/Hack-MIT.txt`, and `licenses/Emoji-Icon-Font-MIT.txt`. |
+| Asset                                                  | License / copyright                                                                           | Notes                                                                                                                                                                                       |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| STIX Two Math (`assets/fonts/STIXTwoMath-Regular.otf`) | SIL OFL 1.1; Copyright 2001-2021 The STIX Fonts Project Authors, Reserved Font Name "TM Math" | Math typesetting font; license text in `assets/fonts/STIX-Two-OFL.txt` and `licenses/OFL-1.1.txt`.                                                                                          |
+| Tektur (`assets/Tektur.ttf`)                           | SIL OFL 1.1; Copyright 2023 The Tektur Project Authors                                        | English UI font; license text in `assets/Tektur-OFL.txt` and `licenses/OFL-1.1.txt`.                                                                                                        |
+| Lucide icons (`lucide-static-svg`)                     | ISC (upstream icons, Lucide Contributors / Feather); MIT (crate code)                         | Textures are generated at runtime from the crate by `src/ui/icons.rs`; ISC text is in `licenses/Lucide-ISC.txt`, MIT text in `licenses/MIT.txt`.                                            |
+| `assets/*.png` icon assets                             | To be confirmed; names correspond to Lucide icons                                             | Current code generates icons through `lucide-static-svg` and does not reference these PNGs directly. Confirm their origin before release; if they come from Lucide, retain the ISC license. |
+| `assets/avatar.png`                                    | Bundled with the project, no third-party license declared                                     | Confirm the copyright of this avatar asset before release; if it is not project-owned, replace it with an asset you own or one under a clear license.                                       |
+| egui default fonts (`epaint_default_fonts`)            | OFL-1.1 / Ubuntu-font-1.0 / MIT; Noto/Ubuntu/Hack/Emoji Icon Font authors                     | Font licenses are in `licenses/OFL-1.1.txt`, `licenses/Ubuntu-font-1.0.txt`, `licenses/Hack-MIT.txt`, and `licenses/Emoji-Icon-Font-MIT.txt`.                                               |
 
 ## Transitive dependencies (grouped by declared license)
 
