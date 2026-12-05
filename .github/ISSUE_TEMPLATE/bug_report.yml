@@ -1,0 +1,73 @@
+name: Bug report
+description: Report a reproducible problem in Ziel.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a problem. Do not paste API keys, private
+        transcripts, or screenshots containing personal data. Security issues
+        should follow SECURITY.md instead of a public issue.
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the actual behavior and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Include the smallest sequence that still shows the problem.
+      placeholder: |
+        1. Start Ziel with ...
+        2. Open ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Build
+      options:
+        - Native Linux (X11)
+        - Native Linux (Wayland)
+        - Web (wasm in a browser)
+        - Build tooling / CI
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: The release tag or commit SHA you are running.
+      placeholder: v0.1.0 or 5a598cc
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, desktop/compositor, browser, Rust version, GPU/driver.
+      placeholder: Ubuntu 24.04, GNOME/Wayland, Chrome 131, Rust 1.97.1
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Remove API keys, endpoints, file paths, and private content first.
+      render: text
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues for the same problem.
+          required: true
+        - label: I removed secrets and private data from this report.
+          required: true

@@ -1,0 +1,86 @@
+# Changelog
+
+All notable changes to Ziel are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html). Ziel is currently in
+the alpha stage; APIs, storage formats, and UI behavior may change before 1.0.
+
+## [0.1.0] - 2026-12-05
+
+The first public alpha. It is intended for evaluation and feedback, not for
+unattended or safety-critical use.
+
+### Added
+
+- One egui application with two entry points: a native Linux window through
+  `eframe::run_native` and a Web canvas through `eframe::WebRunner`.
+- Chat sessions plus named workspaces, hierarchy nodes, node prompts, workspace
+  rules and indexes, per-workspace memory, User memory, and transcript history.
+- OpenAI-compatible provider discovery (`/models`) with per-endpoint model
+  caches, per-session model/thinking/permission settings, optional review
+  models, and a clearly labeled local demo when no provider is configured.
+- Streaming replies with reasoning previews, cancellation, queued messages,
+  regeneration with preserved alternate answers, and automatic/manual context
+  compaction that leaves browsable history intact.
+- Independent Git worktrees, Diff, branch/fork, and merge actions for sessions
+  under Git repository nodes; the Web build creates repository-node sessions
+  without a worktree.
+- An `egui_dock` pane tree with conversation, Diff, Usage, Terminal, Files, and
+  document/editor/adapter/prompt/guide views, per-session layout persistence, and
+  an AI pane-control kernel exposed through read-only skills.
+- Native workspace tools (`read_file`, `glob`, `grep`, `write_file`,
+  `apply_patch`, `shell`) with permission tiers and workspace path confinement.
+- Opt-in `agent-desktop` bridge for native desktop automation, with a fixed
+  command allowlist, bounded arguments/output, timeouts, and no shell.
+- Attachments by magic number (text, images, PDF/DOCX/PPTX/DOC/PPT, unknown
+  bytes), provider document parsing, local extraction, PDF page rendering,
+  image understanding, and Rhai fallback providers.
+- Web search/fetch, voice, image, and document providers as editable Rhai
+  adapters (CRUD plus built-in guides); networking stays in Rust while adapters
+  build requests and parse responses.
+- Markdown rendering and editing, LaTeX/STIX math typesetting, Mermaid diagrams, code-block
+  highlighting, local completion, line-numbered editors, and a file tree.
+- Six themes (Default light/dark and Catppuccin Latte/Frappé/Macchiato/Mocha),
+  configurable UI font size, Chinese/English dictionaries, and initial-language
+  detection from the platform locale.
+- Editable hierarchical TOML configuration with hot reload, an in-app AI config
+  assistant, configurable keybindings, and 0600 atomic writes on native.
+- AccessKit/AT-SPI semantics on native and a hidden ARIA mirror on Web, plus
+  keyboard shortcuts for navigation, panes, and the composer.
+- CI for formatting, dual-target Clippy/build, native tests, wasm browser tests,
+  and cargo-deny license checks; a tagged release workflow produces Linux
+  tarballs and Web bundles with SHA256 checksums.
+- Concise bilingual READMEs with detailed feature, platform, development, and
+  third-party docs under `docs/`, plus issue/PR templates, `SECURITY.md`, and
+  `CHANGELOG.md`.
+
+### Security
+
+- Ziel itself is licensed under the Apache License, Version 2.0; see [LICENSE](LICENSE).
+- Provider API keys are stored as plaintext TOML (0600 on native, current-tab
+  `sessionStorage` on Web) and can be sent to the configured endpoint and to the
+  config assistant after an explicit send. See [SECURITY.md](SECURITY.md).
+- The native `shell` tool is not sandboxed and inherits the application user's
+  permissions. The desktop tool can read screenshots/window content and control
+  applications. Enable them only with least privilege and trusted workspaces.
+- Third-party licenses, notices, and bundled font/icon terms are documented in
+  `THIRD_PARTY_LICENSES.md` and `THIRD_PARTY_NOTICES.md`.
+
+### Known limitations
+
+- Alpha quality: no compatibility guarantee for configuration, metadata, or
+  session files before 1.0.
+- Linux and Web only. There are no Windows or macOS release artifacts.
+- Release binaries are not code-signed; verify `SHA256SUMS.txt` before running.
+- Web has no local filesystem, shell, Git/worktree, or local process access. It
+  also relies on browser storage that may be unavailable or cleared.
+- Provider API keys are not encrypted. There is no OS keychain integration yet.
+- Models are discovered dynamically; Ziel ships no built-in model catalog and no
+  hosted inference service.
+- The wasm bundle is large and remains WebGL-oriented; GPU/driver variance can
+  affect rendering.
+- Some provider adapters, voice/image/document fallbacks, and desktop automation
+  are experimental and depend on external services or binaries.
+- No auto-update, crash reporting, telemetry, or account system is included.
+- Auto-generated release notes describe changes at the GitHub level; detailed
+  release-to-release notes will be added as the project matures.
