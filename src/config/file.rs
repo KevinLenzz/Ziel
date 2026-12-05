@@ -9,12 +9,12 @@
 /// Upper bound for the editable configuration document. It is far above any
 /// realistic provider list/script set but small enough that reading or hot
 /// reloading it cannot stall or exhaust the UI process.
-pub(super) const MAX_CONFIG_BYTES: usize = 2 * 1024 * 1024;
+pub(crate) const MAX_CONFIG_BYTES: usize = 2 * 1024 * 1024;
 
 #[cfg(not(target_arch = "wasm32"))]
 use std::path::PathBuf;
 
-pub(super) struct ConfigIo {
+pub(crate) struct ConfigIo {
     backend: Backend,
     memory: String,
     /// Set when the real platform store is unavailable and settings fall back

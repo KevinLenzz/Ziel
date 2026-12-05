@@ -2,12 +2,11 @@ mod a11y;
 #[cfg(target_arch = "wasm32")]
 mod a11y_web;
 mod adapter;
-mod adapter_editor;
-mod adapter_ui;
 mod agent_runtime;
 mod ai_config;
 mod app;
 
+pub(crate) use adapter::{editor as adapter_editor, ui as adapter_ui};
 pub(crate) use app::files::{
     expose_file_tree_rows, is_markdown, read_markdown, set_all_open, show_file_tree,
 };
@@ -22,13 +21,13 @@ pub(crate) use app::rows::{
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use app::window::resize_window;
 pub(crate) use app::window::{paint_edge_gradient, paint_focus_glow};
+pub(crate) use config::{doc as config_doc, file as config_file, ui as config_ui};
+pub(crate) use provider::{files as provider_files, transport as provider_transport};
 mod attachment_flow;
 mod attachments;
 mod clipboard;
 mod code_block;
-mod config_doc;
-mod config_file;
-mod config_ui;
+mod config;
 mod conversation;
 mod desktop;
 mod documents;
@@ -51,8 +50,6 @@ mod panes;
 mod prompt_ui;
 mod prompts;
 mod provider;
-mod provider_files;
-mod provider_transport;
 mod queue_ui;
 mod reasoning;
 mod reply_meta;

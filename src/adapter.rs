@@ -11,6 +11,9 @@ use std::time::Duration;
 
 use rhai::{Dynamic, Engine};
 
+pub(crate) mod editor;
+pub(crate) mod ui;
+
 pub(crate) const MAX_RESPONSE_BYTES: usize = 2 * 1024 * 1024;
 
 /// A fully built outbound request. The body is bytes because speech adapters

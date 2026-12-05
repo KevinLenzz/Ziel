@@ -18,11 +18,11 @@ use crate::{
 
 /// How often an external file/storage change is checked. The editor stays
 /// responsive because the check only reads a small text document.
-pub(super) const POLL_INTERVAL: f64 = 0.6;
+pub(crate) const POLL_INTERVAL: f64 = 0.6;
 const MAX_AI_CONFIG: usize = 128 * 1024;
 const MAX_AI_OUTPUT: usize = 256 * 1024;
 
-pub(super) struct State {
+pub(crate) struct State {
     pub io: ConfigIo,
     pub editor: String,
     /// Last successfully applied/written TOML. `editor != applied` means the
@@ -84,13 +84,13 @@ impl State {
     }
 }
 
-pub(super) enum AiEvent {
+pub(crate) enum AiEvent {
     Token(String),
     Done,
     Error(String),
 }
 
-pub(super) struct Assistant {
+pub(crate) struct Assistant {
     control: RunControl,
     receiver: mpsc::Receiver<AiEvent>,
     pub output: String,
@@ -108,7 +108,7 @@ impl Assistant {
     /// Test seam: a completed response without a live model, so the
     /// editor-only/apply-gated path can be asserted directly.
     #[cfg(test)]
-    pub(super) fn finished_for_test(output: &str, editor: &str, book: &str) -> Self {
+    pub(crate) fn finished_for_test(output: &str, editor: &str, book: &str) -> Self {
         let (_sender, receiver) = mpsc::channel();
         let (control, _task) = RunControl::new(None);
         Self {
@@ -180,7 +180,7 @@ impl Drop for Assistant {
 }
 
 /// Data for one reviewable configuration proposal. No tools are exposed.
-pub(super) struct ProposalInput<'a> {
+pub(crate) struct ProposalInput<'a> {
     pub editor: &'a str,
     pub book_baseline: String,
     pub request: &'a str,
@@ -190,7 +190,7 @@ pub(super) struct ProposalInput<'a> {
     pub models: &'a str,
 }
 
-pub(super) fn start(
+pub(crate) fn start(
     provider: &ModelProviderSettings,
     model: &ModelDescriptor,
     input: ProposalInput<'_>,
@@ -267,7 +267,7 @@ fn messages(input: &ProposalInput<'_>) -> (String, String) {
 }
 
 /// Removes one surrounding Markdown fence if the model ignored the instruction.
-pub(super) fn strip_fences(text: &str) -> String {
+pub(crate) fn strip_fences(text: &str) -> String {
     let trimmed = text.trim();
     let Some(mut rest) = trimmed.strip_prefix("```") else {
         return trimmed.to_owned();

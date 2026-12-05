@@ -10,7 +10,7 @@ use std::{sync::Arc, time::Duration};
 use serde_json::json;
 use url::{Host, Url};
 
-use super::provider::{
+use crate::provider::{
     ChatMessage, ChatRequest, ErrorKind, ModelDescriptor, ModelKey, Provider, ProviderError,
     ProviderEvent, ProviderFuture, RetryAction, Role, SseDecoder, decode_models,
 };
@@ -21,7 +21,7 @@ const READ_SIZE: usize = 8192;
 /// On native, poll this adapter's `Provider` futures only on a blocking worker. The
 /// callback methods schedule that work themselves; on Web they spawn local Fetch tasks.
 #[derive(Clone)]
-pub(super) struct Endpoint {
+pub(crate) struct Endpoint {
     base: Url,
     // Request-time copy shared by in-flight requests; never formatted for diagnostics.
     authorization: Option<Arc<str>>,

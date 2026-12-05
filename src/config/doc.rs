@@ -33,18 +33,18 @@ use crate::{
     websearch::WebProvider,
 };
 
-pub(super) const VERSION: u32 = 1;
+pub(crate) const VERSION: u32 = 1;
 
 /// Written at the top of every generated document. `toml` parsing ignores it;
 /// user-edited files may drop it, so it is not part of validation.
-pub(super) const HEADER: &str = "\
+pub(crate) const HEADER: &str = "\
 # Ziel configuration. Edit directly or through the in-app assistant.
 # Every entry below is a configuration item; transcripts and conversation
 # state remain in the session store. The desktop app hot-reloads this file.
 ";
 
 #[derive(Serialize, Deserialize)]
-pub(super) struct Document {
+pub(crate) struct Document {
     #[serde(default = "default_version")]
     pub version: u32,
     #[serde(default)]
@@ -80,7 +80,7 @@ fn default_version() -> u32 {
 }
 
 #[derive(Serialize, Deserialize)]
-pub(super) struct Ui {
+pub(crate) struct Ui {
     #[serde(default)]
     pub language: Lang,
     #[serde(default)]
@@ -124,19 +124,19 @@ fn default_font_size() -> f32 {
 }
 
 #[derive(Default, Serialize, Deserialize)]
-pub(super) struct Models {
+pub(crate) struct Models {
     #[serde(default)]
     pub providers: Vec<ModelProviderSettings>,
 }
 
 #[derive(Default, Serialize, Deserialize)]
-pub(super) struct Web {
+pub(crate) struct Web {
     #[serde(default)]
     pub providers: Vec<WebProvider>,
 }
 
 #[derive(Default, Serialize, Deserialize)]
-pub(super) struct Voice {
+pub(crate) struct Voice {
     #[serde(default)]
     pub language: String,
     #[serde(default)]
@@ -144,7 +144,7 @@ pub(super) struct Voice {
 }
 
 #[derive(Default, Serialize, Deserialize)]
-pub(super) struct Images {
+pub(crate) struct Images {
     #[serde(default)]
     pub active: Option<u64>,
     #[serde(default)]
@@ -152,7 +152,7 @@ pub(super) struct Images {
 }
 
 #[derive(Default, Serialize, Deserialize)]
-pub(super) struct Documents {
+pub(crate) struct Documents {
     #[serde(default)]
     pub active: Option<u64>,
     #[serde(default)]
@@ -160,7 +160,7 @@ pub(super) struct Documents {
 }
 
 #[derive(Serialize, Deserialize)]
-pub(super) struct WorkspaceEntry {
+pub(crate) struct WorkspaceEntry {
     pub title: String,
     #[serde(default)]
     pub root: Option<PathBuf>,
@@ -177,7 +177,7 @@ pub(super) struct WorkspaceEntry {
 }
 
 #[derive(Serialize, Deserialize)]
-pub(super) struct SessionEntry {
+pub(crate) struct SessionEntry {
     pub thread: u64,
     pub config: AiConfig,
 }

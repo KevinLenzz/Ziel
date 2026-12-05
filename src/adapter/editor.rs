@@ -22,7 +22,7 @@ pub(crate) enum AdapterScript {
 }
 
 impl AdapterScript {
-    pub(super) fn source(self, book: &Book) -> Option<(&str, &str)> {
+    pub(crate) fn source(self, book: &Book) -> Option<(&str, &str)> {
         macro_rules! source {
             ($providers:ident, $id:ident) => {{
                 let provider = book.$providers.iter().find(|p| p.id == $id)?;
@@ -37,7 +37,7 @@ impl AdapterScript {
         })
     }
 
-    pub(super) fn title(self, book: &Book) -> Option<String> {
+    pub(crate) fn title(self, book: &Book) -> Option<String> {
         let (name, _) = self.source(book)?;
         Some(script_name(name))
     }
@@ -75,13 +75,13 @@ fn script_name(name: &str) -> String {
 }
 
 impl Harness {
-    pub(super) fn open_adapter_script(&mut self, script: AdapterScript) {
+    pub(crate) fn open_adapter_script(&mut self, script: AdapterScript) {
         self.request_view(PaneContent::AdapterScript(script));
     }
 
     /// Called when a provider is deleted from More. Its ID can be reused, so
     /// neither a tab nor an old unsaved buffer may survive that deletion.
-    pub(super) fn discard_adapter_script(&mut self, script: AdapterScript) {
+    pub(crate) fn discard_adapter_script(&mut self, script: AdapterScript) {
         let content = PaneContent::AdapterScript(script);
         if self.pending_view.as_ref() == Some(&content) {
             self.pending_view = None;
@@ -90,7 +90,7 @@ impl Harness {
         self.script_docs.remove(&script);
     }
 
-    pub(super) fn paint_adapter_script(
+    pub(crate) fn paint_adapter_script(
         &mut self,
         ui: &mut egui::Ui,
         art: &Art<'_>,

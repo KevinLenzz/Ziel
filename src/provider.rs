@@ -7,6 +7,9 @@ use serde_json::Value;
 
 use crate::reply_meta::SourceRef;
 
+pub(crate) mod files;
+pub(crate) mod transport;
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub(super) struct ModelKey {
     pub provider: String,
