@@ -95,7 +95,9 @@ impl eframe::App for Harness {
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
         }
         self.flush_status(&ctx);
-        self.toast_textures.show(&ctx, &mut self.toasts);
+        if let Some(action) = self.toast_textures.show(&ctx, &mut self.toasts) {
+            self.handle_toast_action(action, &ctx);
+        }
         self.favicons.flush_overlays(&ctx);
         self.textures = if previous != self.effective_dark() {
             ctx.set_theme(if self.effective_dark() {

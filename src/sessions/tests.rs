@@ -49,7 +49,7 @@ fn old_metadata(book: &Book) -> String {
 #[cfg_attr(not(target_arch = "wasm32"), test)]
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
 fn a_replay_boundary_excludes_the_target_answer_and_its_summary() {
-    let mut book = Book::new(&["one"]);
+    let mut book = Book::demo(&["one"]);
     let mut store = session_store::memory();
     let thread = book.sessions[0].thread().id;
     for (question, answer) in [("q0", "a0"), ("q1", "a1"), ("q2", "a2")] {
@@ -106,7 +106,7 @@ fn a_replay_boundary_excludes_the_target_answer_and_its_summary() {
 #[cfg_attr(not(target_arch = "wasm32"), test)]
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
 fn nodes_require_three_fields_and_a_relative_folder() {
-    let mut book = Book::new(&["one"]);
+    let mut book = Book::demo(&["one"]);
     assert_eq!(
         book.add_node(0, "Node", "src", "prompt", false),
         Err(NodeError::UnknownWorkspace)
@@ -154,8 +154,66 @@ fn nodes_require_three_fields_and_a_relative_folder() {
 
 #[cfg_attr(not(target_arch = "wasm32"), test)]
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+fn node_folders_accept_the_workspace_root_and_normalize_legal_forms() {
+    let mut book = Book::demo(&["one"]);
+    let root = book
+        .add_node(1, "Root", ".", "prompt", true)
+        .expect("a repo node may use the workspace root");
+    assert_eq!(book.node(1, Some(root)).unwrap().folder, ".");
+    let slash = book
+        .add_node(1, "Root slash", "./", "prompt", true)
+        .expect("./ is the workspace root");
+    assert_eq!(book.node(1, Some(slash)).unwrap().folder, ".");
+    let nested = book
+        .add_node(1, "Nested", "./crates//core/./", "prompt", true)
+        .expect("legal relative forms normalize to one path");
+    assert_eq!(book.node(1, Some(nested)).unwrap().folder, "crates/core");
+    assert_eq!(
+        book.add_node(1, "Escape", "a/../b", "prompt", true),
+        Err(NodeError::FolderEscapes)
+    );
+    assert_eq!(
+        book.add_node(1, "Absolute", "/root", "prompt", true),
+        Err(NodeError::FolderAbsolute)
+    );
+}
+
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+fn fresh_book_has_one_empty_chat_session_and_reloads() {
+    let book = Book::new();
+    assert_eq!(book.workspaces.len(), 1);
+    assert_eq!(book.workspaces[0].title, "Chat");
+    assert_eq!(book.sessions.len(), 1);
+    assert!(book.sessions[0].is_chat());
+    assert_eq!(book.sessions[0].threads[0].id, 1);
+    let mut store = session_store::memory();
+    book.save(&mut *store).unwrap();
+    let loaded = Book::load(&*store).unwrap().expect("metadata exists");
+    assert_eq!(loaded.workspaces.len(), 1);
+    assert_eq!(loaded.sessions.len(), 1);
+}
+
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+fn book_with_only_chat_reloads_after_deleting_the_last_named_workspace() {
+    let mut book = Book::demo(&["one"]);
+    let mut store = session_store::memory();
+    book.delete_workspace(1, &mut *store).unwrap();
+    assert_eq!(book.workspaces.len(), 1);
+    assert_eq!(book.sessions.len(), 1);
+    book.save(&mut *store).unwrap();
+    let loaded = Book::load(&*store)
+        .expect("one Chat workspace is a valid book")
+        .expect("metadata exists");
+    assert_eq!(loaded.workspaces.len(), 1);
+    assert_eq!(loaded.sessions.len(), 1);
+}
+
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
 fn nodes_templates_and_session_membership_survive_metadata_json() {
-    let mut book = Book::new(&["one"]);
+    let mut book = Book::demo(&["one"]);
     let node = book
         .add_node(1, "Core", "crates/core", "node prompt", true)
         .unwrap();
@@ -194,7 +252,7 @@ fn nodes_templates_and_session_membership_survive_metadata_json() {
 #[cfg_attr(not(target_arch = "wasm32"), test)]
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
 fn deleting_a_node_cascades_sessions_and_clears_its_archive_flag() {
-    let mut book = Book::new(&["one"]);
+    let mut book = Book::demo(&["one"]);
     let mut store = session_store::memory();
     let node = book
         .add_node(1, "Core", "crates/core", "prompt", false)
@@ -218,7 +276,7 @@ fn deleting_a_node_cascades_sessions_and_clears_its_archive_flag() {
 #[cfg_attr(not(target_arch = "wasm32"), test)]
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
 fn worktrees_are_only_kept_for_repo_nodes() {
-    let mut book = Book::new(&["one"]);
+    let mut book = Book::demo(&["one"]);
     let mut store = session_store::memory();
     let plain = book.add_node(1, "Plain", "plain", "p", false).unwrap();
     let repo = book.add_node(1, "Repo", "repo", "p", true).unwrap();
@@ -238,7 +296,7 @@ fn worktrees_are_only_kept_for_repo_nodes() {
 #[cfg_attr(not(target_arch = "wasm32"), test)]
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
 fn context_includes_the_owning_node_prompt_and_folder() {
-    let mut book = Book::new(&["one"]);
+    let mut book = Book::demo(&["one"]);
     let mut store = session_store::memory();
     let node = book
         .add_node(1, "Core", "crates/core", "节点专属提示词", false)
@@ -260,7 +318,7 @@ fn context_includes_the_owning_node_prompt_and_folder() {
 #[cfg_attr(not(target_arch = "wasm32"), test)]
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
 fn context_frames_references_with_sources_and_historical_trust() {
-    let mut book = Book::new(&["one"]);
+    let mut book = Book::demo(&["one"]);
     let mut store = session_store::memory();
     store.append(1, &pair("stale memory fact")).unwrap();
     assert!(book.remember(
@@ -339,7 +397,7 @@ fn reference_messages_stay_bounded_and_parse_as_json() {
 #[cfg_attr(not(target_arch = "wasm32"), test)]
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
 fn legacy_worktree_sessions_migrate_into_a_repo_node() {
-    let mut book = Book::new(&["one"]);
+    let mut book = Book::demo(&["one"]);
     book.sessions[1].worktree = Some(worktree());
     let mut store = session_store::memory();
     store.save_metadata(&old_metadata(&book)).unwrap();
@@ -359,7 +417,7 @@ fn legacy_worktree_sessions_migrate_into_a_repo_node() {
 fn code_theme_survives_metadata_json() {
     use crate::theme::{CodeTheme, CodeThemeKind};
 
-    let mut book = Book::new(&["one"]);
+    let mut book = Book::demo(&["one"]);
     let mut theme = CodeTheme::preset(CodeThemeKind::SolarizedDark);
     theme.keyword = eframe::egui::Color32::from_rgb(1, 2, 3);
     theme.kind = CodeThemeKind::Custom;
@@ -373,7 +431,7 @@ fn code_theme_survives_metadata_json() {
 #[cfg_attr(not(target_arch = "wasm32"), test)]
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
 fn ui_font_size_defaults_for_old_metadata() {
-    let mut book = Book::new(&["one"]);
+    let mut book = Book::demo(&["one"]);
     assert_eq!(book.font_size, crate::theme::DEFAULT_UI_FONT_SIZE);
     book.font_size = 18.;
     let mut value = serde_json::to_value(&book).expect("serialize metadata");
@@ -388,7 +446,7 @@ fn ui_font_size_defaults_for_old_metadata() {
 #[cfg_attr(not(target_arch = "wasm32"), test)]
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
 fn archived_workspace_hides_its_sessions_from_selection() {
-    let mut book = Book::new(&["one"]);
+    let mut book = Book::demo(&["one"]);
     let workspace = 1;
     let session = book
         .sessions
@@ -404,7 +462,7 @@ fn archived_workspace_hides_its_sessions_from_selection() {
 #[cfg_attr(not(target_arch = "wasm32"), test)]
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
 fn real_endpoint_context_drops_demo_disclaimers() {
-    let mut book = Book::new(&["one"]);
+    let mut book = Book::demo(&["one"]);
     let mut store = session_store::memory();
     store
         .append(
@@ -468,7 +526,7 @@ fn real_endpoint_context_drops_demo_disclaimers() {
 #[cfg_attr(not(target_arch = "wasm32"), test)]
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
 fn model_switch_fork_and_resume_keep_history_independent() {
-    let mut book = Book::new(&["one"]);
+    let mut book = Book::demo(&["one"]);
     let mut store = session_store::memory();
     store.append(1, &pair("原问题")).unwrap();
     book.default_config.select_model(&test_catalog()[1]);
@@ -491,7 +549,7 @@ fn model_switch_fork_and_resume_keep_history_independent() {
 #[cfg_attr(not(target_arch = "wasm32"), test)]
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
 fn compaction_does_not_limit_paging_to_first_turn() {
-    let mut book = Book::new(&["one"]);
+    let mut book = Book::demo(&["one"]);
     let mut store = session_store::memory();
     for i in 0..70 {
         store
@@ -528,7 +586,7 @@ fn compaction_does_not_limit_paging_to_first_turn() {
 #[cfg_attr(not(target_arch = "wasm32"), test)]
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
 fn workspace_memory_stays_local_and_forks_do_not_duplicate_it() {
-    let mut book = Book::new(&["general"]);
+    let mut book = Book::demo(&["general"]);
     let mut store = session_store::memory();
     store.append(2, &pair("workspace only")).unwrap();
     let member_id = book.reserve(&mut *store).unwrap();
@@ -561,7 +619,7 @@ fn workspace_memory_stays_local_and_forks_do_not_duplicate_it() {
 #[cfg_attr(not(target_arch = "wasm32"), test)]
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
 fn legacy_model_settings_migrate_without_inventing_models_or_keys() {
-    let book = Book::new(&["general"]);
+    let book = Book::demo(&["general"]);
     let mut old = serde_json::to_value(&book).unwrap();
     old.as_object_mut().unwrap().remove("model_providers");
     old["endpoint_base"] = serde_json::json!("https://legacy.invalid/v1");
@@ -611,7 +669,7 @@ fn legacy_model_settings_migrate_without_inventing_models_or_keys() {
 #[cfg_attr(not(target_arch = "wasm32"), test)]
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
 fn model_cache_is_namespaced_and_survives_reload() {
-    let mut book = Book::new(&["general"]);
+    let mut book = Book::demo(&["general"]);
     let mut store = session_store::memory();
     let model = ModelDescriptor {
         key: ModelKey::new("https://example.invalid/v1", "generic"),
@@ -656,7 +714,7 @@ fn model_cache_is_namespaced_and_survives_reload() {
 #[cfg_attr(not(target_arch = "wasm32"), test)]
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
 fn old_theme_metadata_infers_sidebar_toggle_themes() {
-    let mut book = Book::new(&["general"]);
+    let mut book = Book::demo(&["general"]);
     book.version = 1;
     book.theme = crate::theme::ThemeKind::Mocha;
     let mut value = serde_json::to_value(&book).expect("serialize metadata");
@@ -689,7 +747,7 @@ fn old_theme_metadata_infers_sidebar_toggle_themes() {
 #[cfg_attr(not(target_arch = "wasm32"), test)]
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
 fn voice_providers_and_language_survive_reload() {
-    let mut book = Book::new(&["general"]);
+    let mut book = Book::demo(&["general"]);
     book.voice_language = "zh".into();
     book.voice_providers[0].api_key = "secret-key".into();
     book.voice_providers[0].script = "fn request(ctx) { #{ url: ctx.endpoint } }".into();
@@ -708,7 +766,7 @@ fn voice_providers_and_language_survive_reload() {
 #[cfg_attr(not(target_arch = "wasm32"), test)]
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
 fn old_metadata_gains_the_default_image_provider() {
-    let mut book = Book::new(&["general"]);
+    let mut book = Book::demo(&["general"]);
     book.version = 2;
     let mut value = serde_json::to_value(&book).expect("serialize metadata");
     {
@@ -736,7 +794,7 @@ fn old_metadata_gains_the_default_image_provider() {
 #[cfg_attr(not(target_arch = "wasm32"), test)]
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
 fn manual_memory_is_cross_chat_but_child_starts_fresh() {
-    let mut book = Book::new(&["one", "two"]);
+    let mut book = Book::demo(&["one", "two"]);
     let mut store = session_store::memory();
     store.append(1, &pair("only manual")).unwrap();
     let source = MemoryRef {
@@ -790,7 +848,7 @@ fn manual_memory_is_cross_chat_but_child_starts_fresh() {
 #[cfg_attr(not(target_arch = "wasm32"), test)]
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
 fn attachment_text_is_part_of_the_current_user_turn() {
-    let mut book = Book::new(&["one"]);
+    let mut book = Book::demo(&["one"]);
     let mut store = session_store::memory();
     let attachment = crate::attachments::Attachment::text("note.txt", 5, "hello", false);
     let data = crate::attachments::context_data(std::slice::from_ref(&attachment), 4096);
@@ -813,7 +871,7 @@ fn attachment_text_is_part_of_the_current_user_turn() {
 #[cfg_attr(not(target_arch = "wasm32"), test)]
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
 fn permanent_session_deletion_cascades_and_removes_transcripts() {
-    let mut book = Book::new(&["one"]);
+    let mut book = Book::demo(&["one"]);
     let mut store = session_store::memory();
     let parent = 0;
     let parent_thread = book.sessions[parent].thread().id;
@@ -865,7 +923,7 @@ fn permanent_session_deletion_cascades_and_removes_transcripts() {
 #[cfg_attr(not(target_arch = "wasm32"), test)]
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
 fn permanent_workspace_deletion_shifts_remaining_indices() {
-    let mut book = Book::new(&["one"]);
+    let mut book = Book::demo(&["one"]);
     let mut store = session_store::memory();
     book.workspaces.push(Workspace {
         title: "extra".into(),
@@ -900,7 +958,7 @@ fn permanent_workspace_deletion_shifts_remaining_indices() {
 #[cfg_attr(not(target_arch = "wasm32"), test)]
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
 fn workspace_deletion_cascades_to_derived_sessions_elsewhere() {
-    let mut book = Book::new(&["one"]);
+    let mut book = Book::demo(&["one"]);
     let mut store = session_store::memory();
     let id = book.reserve(&mut *store).unwrap();
     let mut child = Session::new(
@@ -924,7 +982,7 @@ fn workspace_deletion_cascades_to_derived_sessions_elsewhere() {
 #[cfg_attr(not(target_arch = "wasm32"), test)]
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
 fn permanent_deletion_keeps_at_least_one_session_and_the_chat_container() {
-    let mut book = Book::new(&["one"]);
+    let mut book = Book::demo(&["one"]);
     let mut store = session_store::memory();
     book.delete_session(0, &mut *store).unwrap();
     assert_eq!(book.sessions.len(), 1);

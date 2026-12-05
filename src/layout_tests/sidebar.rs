@@ -176,6 +176,149 @@ fn toast_icons_are_textured_and_toasts_block_the_control_below() {
 
 #[cfg_attr(not(target_arch = "wasm32"), test)]
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+fn storage_notification_offers_a_confirmed_reset() {
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let mut harness = Harness::new(&ctx);
+    harness.storage_recovery = Some(session_ui::StorageRecovery {
+        store: crate::session_store::memory(),
+    });
+    harness.status = Notice::StorageUnavailable("存储不可用：本次仅保存在内存中。测试".into());
+    let lang = harness.book.language;
+    let screen = Rect::from_min_size(Pos2::ZERO, Vec2::new(900., 600.));
+    {
+        let mut render = |events| {
+            let mut frame = ctx.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(screen),
+                    events,
+                    ..Default::default()
+                },
+                |ui| {
+                    harness.flush_status(ui.ctx());
+                    if let Some(action) = harness.toast_textures.show(ui.ctx(), &mut harness.toasts)
+                    {
+                        harness.handle_toast_action(action, ui.ctx());
+                    }
+                },
+            );
+            frame.textures_delta.clear();
+            frame
+        };
+        for _ in 0..24 {
+            render(vec![]);
+        }
+        let frame = render(vec![]);
+        let action_text = i18n::t(lang, Key::StorageResetAction);
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let update = frame
+                .platform_output
+                .accesskit_update
+                .clone()
+                .expect("accesskit is enabled");
+            let action_node = update
+                .nodes
+                .iter()
+                .map(|(_, node)| node)
+                .find(|node| node.label() == Some(action_text))
+                .expect("the delete action is exposed to assistive clients");
+            assert_eq!(action_node.role(), egui::Role::Button);
+            assert!(action_node.supports_action(egui::accesskit::Action::Click));
+        }
+        let action = frame
+            .shapes
+            .iter()
+            .find_map(|shape| match &shape.shape {
+                egui::Shape::Text(text) if text.galley.text() == action_text => {
+                    Some(text.visual_bounding_rect())
+                }
+                _ => None,
+            })
+            .expect("storage toast should render its delete action");
+        let pos = action.center();
+        let button = |pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        render(vec![egui::Event::PointerMoved(pos)]);
+        render(vec![button(true)]);
+        render(vec![button(false)]);
+    }
+    assert!(matches!(
+        harness.controls.dialog,
+        Some(Dialog::StorageReset)
+    ));
+
+    let textures = load_art(&ctx, false);
+    let art = Art {
+        origin: screen.min,
+        scale: 1.,
+        font_scale: 1.,
+        colors: Palette::new(false),
+        textures: &textures,
+    };
+    {
+        let mut render_dialog = |events| {
+            let mut frame = ctx.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(screen),
+                    events,
+                    ..Default::default()
+                },
+                |ui| harness.session_dialog(ui, &art),
+            );
+            frame.textures_delta.clear();
+            frame
+        };
+        for _ in 0..3 {
+            render_dialog(vec![]);
+        }
+        let frame = render_dialog(vec![]);
+        let warning = i18n::t(lang, Key::StorageResetWarning);
+        assert!(
+            frame.shapes.iter().any(
+                |shape| matches!(&shape.shape, egui::Shape::Text(text) if text.galley.text() == warning)
+            ),
+            "the confirmation must warn that deletion cannot be undone"
+        );
+        let yes = frame
+            .shapes
+            .iter()
+            .find_map(|shape| match &shape.shape {
+                egui::Shape::Text(text)
+                    if text.galley.text() == i18n::t(lang, Key::StorageResetYes) =>
+                {
+                    Some(text.visual_bounding_rect())
+                }
+                _ => None,
+            })
+            .expect("confirmation should show the yes button");
+        let pos = yes.center();
+        let button = |pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        render_dialog(vec![egui::Event::PointerMoved(pos)]);
+        render_dialog(vec![button(true)]);
+        render_dialog(vec![button(false)]);
+    }
+    assert!(
+        harness.storage_recovery.is_none(),
+        "confirming must consume the recovery handle"
+    );
+    assert!(matches!(
+        &harness.status,
+        Notice::Text(text) if text == i18n::t(lang, Key::StorageResetDone)
+    ));
+}
+
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
 fn status_text_becomes_a_bottom_right_toast() {
     let ctx = egui::Context::default();
     let mut harness = Harness::new(&ctx);

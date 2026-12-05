@@ -95,7 +95,7 @@ impl ToastTextures {
         }
     }
 
-    pub(crate) fn show(&self, ctx: &Context, toasts: &mut egui_notify::Toasts) {
+    pub(crate) fn show(&self, ctx: &Context, toasts: &mut egui_notify::Toasts) -> Option<u32> {
         use egui_notify::ToastLevel;
         let style = ctx.global_style();
         let visuals = &style.visuals;
@@ -110,7 +110,7 @@ impl ToastTextures {
                 ToastLevel::None => None,
             },
             (self.close.id(), foreground),
-        );
+        )
     }
 }
 

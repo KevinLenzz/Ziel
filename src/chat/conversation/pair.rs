@@ -13,6 +13,7 @@ use crate::{
 };
 
 impl Pair {
+    #[cfg(test)]
     pub fn new(question: impl Into<String>, answer: impl Into<String>) -> Self {
         Self {
             question: question.into(),

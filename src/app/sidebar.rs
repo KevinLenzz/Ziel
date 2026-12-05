@@ -98,15 +98,30 @@ impl Harness {
             self.open_new_session(CHAT_CONTAINER);
         }
         if self.chats_open {
-            let order = match self.chat_sort {
-                Sort::Time => [0, 1, 2, 3],
-                Sort::Status => [1, 0, 2, 3],
-                Sort::Language => [3, 0, 1, 2],
-            };
-            for i in order
-                .into_iter()
-                .chain(CHAT_NAMES.len()..self.book.sessions.len())
-            {
+            // Chat rows are identified by their container, not by a fixed
+            // number of seeded demo sessions. A fresh profile has one row and
+            // users can add or delete rows at any time.
+            let mut order: Vec<usize> = (0..self.book.sessions.len())
+                .filter(|&index| self.book.sessions[index].is_chat())
+                .collect();
+            match self.chat_sort {
+                Sort::Time => {}
+                Sort::Status => {
+                    order.sort_by_key(|&index| match self.conversations[index].task_status {
+                        TaskStatus::Working => 0,
+                        TaskStatus::Queued => 1,
+                        TaskStatus::WaitingForUser => 2,
+                        TaskStatus::Completed { seen: false, .. } => 3,
+                        TaskStatus::Completed { seen: true, .. } => 4,
+                        TaskStatus::Idle => 5,
+                        TaskStatus::Stopped => 6,
+                    })
+                }
+                Sort::Language => {
+                    order.sort_by_key(|&index| self.book.sessions[index].title.to_lowercase());
+                }
+            }
+            for i in order {
                 let Some(session) = self.book.sessions.get(i) else {
                     continue;
                 };

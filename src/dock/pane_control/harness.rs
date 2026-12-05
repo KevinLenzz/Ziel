@@ -103,6 +103,7 @@ impl Harness {
                 || "文件树".to_owned(),
                 |root| format!("文件树 {}", root.display()),
             ),
+            PaneContent::Browser => crate::pane_content_title(self, &tab.content),
             PaneContent::Markdown(path) | PaneContent::Editor(path) => {
                 path.file_name().and_then(|name| name.to_str()).map_or_else(
                     || path.to_string_lossy().into_owned(),
@@ -199,6 +200,7 @@ impl Harness {
                 None => "终端视图已打开，但连接尚未建立；请稍候再读取。".into(),
             },
             PaneContent::Files => self.describe_files(),
+            PaneContent::Browser => return Err("不能读取浏览器标签页的地址或网页内容".into()),
             PaneContent::Diff => self.describe_diff(),
             PaneContent::Usage => "用量视图（当前为演示占位，尚未接入真实计费数据）。".into(),
             PaneContent::WebGuide => crate::websearch::ADAPTER_GUIDE.into(),
@@ -483,9 +485,10 @@ impl Harness {
         ))
     }
 
-    /// Terminal sessions belong to the tab id; document buffers are keyed by
+    /// Terminal and browser sessions belong to the tab id; document buffers are keyed by
     /// view. Removing the last tab for a view must drop its buffer.
     pub(crate) fn release_tab_state(&mut self, id: u64, content: &PaneContent) {
+        self.browsers.remove(&id);
         self.terminals.remove(&id);
         self.terminal_drafts.remove(&id);
         if self.terminal_settings == Some(id) {

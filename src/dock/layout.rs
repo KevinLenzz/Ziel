@@ -63,6 +63,8 @@ pub(crate) enum StoredView {
     Usage,
     Terminal,
     Files,
+    /// Restore the tab and its placement, never its addresses or page state.
+    Browser,
     Markdown {
         /// Workspace-relative path with `/` separators.
         path: String,

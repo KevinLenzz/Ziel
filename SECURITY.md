@@ -45,6 +45,16 @@ or private transcripts; redact them first.
 
 ## Local execution tools
 
+### Embedded browser (Linux)
+
+The Browser pane starts the bundled `libexec/ziel-servo` as a separate process
+under the application user's account. This process boundary is not an OS
+sandbox. The renderer does not receive Ziel's configuration or model context,
+does not expose a WebDriver or DevTools server, and uses temporary browser
+storage. Page loading and input require user interaction with the pane;
+`harness_pane` cannot access the page. Update the whole Ziel bundle to update
+the pinned renderer.
+
 ### Workspace tools (native only)
 
 `read_file`, `glob`, `grep`, `write_file`, `apply_patch`, and `shell` are

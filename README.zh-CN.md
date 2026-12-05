@@ -60,6 +60,9 @@ cd ziel-<version>-x86_64-unknown-linux-gnu
 ./Ziel
 ```
 
+请保留解压目录中的 `libexec/ziel-servo`，以便在 Ziel 中使用浏览器 pane。
+Linux 包已包含固定版本的 Servo 辅助程序，只需系统图形库和 X11/XWayland，无需另外安装浏览器。
+
 ### Web
 
 下载 `ziel-<version>-web.html`，直接用浏览器打开。文件内包含 JavaScript、wasm 与许可证声明，不需要额外文件、解压 zip 或启动服务器；通过 HTTP(S) 提供也可以。
@@ -69,6 +72,10 @@ cd ziel-<version>-x86_64-unknown-linux-gnu
 ```sh
 cargo run --locked --target x86_64-unknown-linux-gnu
 ```
+
+若要让本地构建也带浏览器 pane，可运行
+`bash scripts/build-servo.sh tmp/servo-v0.8.0 target/x86_64-unknown-linux-gnu/debug`。
+它会下载固定版本的 Servo 源码并单独构建辅助程序。
 
 ```sh
 rustup target add wasm32-unknown-unknown
@@ -90,4 +97,4 @@ Ziel 采用 Apache License 2.0。见 [LICENSE](LICENSE)。
 
 ## 致谢
 
-Ziel 建立在 [egui](https://github.com/emilk/egui)、[eframe](https://github.com/emilk/egui/tree/main/crates/eframe)、[egui_dock](https://github.com/anhosh/egui_dock)、[rig](https://github.com/0xPlaygrounds/rig)、[rhai](https://github.com/rhaiscript/rhai)、[resvg](https://github.com/linebender/resvg)、[tiny-skia](https://github.com/linebender/tiny-skia)、[pulldown-cmark](https://github.com/raphlinus/pulldown-cmark)、[lucide-static-svg](https://github.com/scottcg/lucide-svg-static) 以及许多传递依赖之上。完整致谢列表见 [docs/third-party.zh-CN.md](docs/third-party.zh-CN.md)；许可见 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) 与 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+Ziel 建立在 [egui](https://github.com/emilk/egui)、[eframe](https://github.com/emilk/egui/tree/main/crates/eframe)、[egui_dock](https://github.com/anhosh/egui_dock)、[rig](https://github.com/0xPlaygrounds/rig)、[rhai](https://github.com/rhaiscript/rhai)、[resvg](https://github.com/linebender/resvg)、[tiny-skia](https://github.com/linebender/tiny-skia)、[pulldown-cmark](https://github.com/raphlinus/pulldown-cmark)、[lucide-static-svg](https://github.com/scottcg/lucide-svg-static) 、[Servo](https://github.com/servo/servo)（可选 Linux 浏览器 pane）以及许多传递依赖之上。完整致谢列表见 [docs/third-party.zh-CN.md](docs/third-party.zh-CN.md)；许可见 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) 与 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

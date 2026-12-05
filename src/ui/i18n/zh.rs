@@ -68,6 +68,14 @@ pub(crate) fn t(key: Key) -> &'static str {
             "兼容端点提供文本生成；会话可向模型暴露联网搜索工具；其他工具及未声明的思考选项不执行。"
         }
         NewSession => "创建会话",
+        DefaultChatTitle => "新对话",
+        StorageResetAction => "删除数据…",
+        StorageResetTitle => "删除存储数据",
+        StorageResetWarning => "警告：此操作删除数据后无法恢复",
+        StorageResetNo => "否",
+        StorageResetYes => "是",
+        StorageResetDone => "存储数据已删除；请重启 Ziel",
+        StorageResetFailed => "删除存储数据失败",
         NewWorkspace => "创建命名工作区",
         Merge => "合并独立 worktree",
         Manage => "会话管理",
@@ -80,7 +88,7 @@ pub(crate) fn t(key: Key) -> &'static str {
         NodeName => "节点名",
         NodeNameHint => "必填，例如 编辑器内核",
         NodeFolder => "子文件夹",
-        NodeFolderHint => "相对工作区根目录，例如 crates/core",
+        NodeFolderHint => "相对工作区根目录，例如 crates/core；填 . 表示工作区根目录",
         NodePrompt => "节点提示词",
         NodePromptHint => "必填，会加入该节点下所有会话的上下文",
         NodeRepo => "Git 仓库节点",
@@ -179,6 +187,35 @@ pub(crate) fn t(key: Key) -> &'static str {
         ViewTerminal => "终端视图",
         ViewFiles => "文件树视图",
         ViewUsage => "用量视图",
+        ViewBrowser => "浏览器",
+        #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
+        BrowserAddress => "地址",
+        #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
+        BrowserInvalidAddress => "请输入有效且不含用户名或密码的 HTTP 或 HTTPS 地址。",
+        #[cfg(target_os = "linux")]
+        BrowserGo => "打开",
+        #[cfg(target_os = "linux")]
+        BrowserBack => "后退",
+        #[cfg(target_os = "linux")]
+        BrowserForward => "前进",
+        #[cfg(target_os = "linux")]
+        BrowserReload => "刷新",
+        #[cfg(target_os = "linux")]
+        BrowserPage => "网页。按 Esc 将焦点移出网页。",
+        #[cfg(target_os = "linux")]
+        BrowserRendererFailed => "浏览器已停止。重新打开该地址可重启浏览器。",
+        #[cfg(target_os = "linux")]
+        BrowserNavigationBlocked => "浏览器已阻止打开不支持的地址。",
+        #[cfg(target_os = "linux")]
+        BrowserDisplayUnavailable => "浏览器需要 X11 或 XWayland 显示服务。",
+        #[cfg(target_arch = "wasm32")]
+        BrowserNewTab => "在新标签页打开",
+        #[cfg(target_arch = "wasm32")]
+        BrowserOpenFailed => "浏览器无法打开新标签页。",
+        #[cfg(target_arch = "wasm32")]
+        BrowserWebFallback => "Ziel 网页版将在新的浏览器标签页中打开网页。",
+        #[cfg(not(target_arch = "wasm32"))]
+        BrowserEngineUnavailable => "此构建未附带 Servo 浏览器引擎。",
         PaneTooSmall => "空间不足，无法再分割",
         ChooseFolder => "选择文件夹…",
         FolderPickUnavailable => "浏览器无法读取本机文件夹路径，请直接输入路径或使用桌面版。",

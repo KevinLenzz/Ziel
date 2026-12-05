@@ -79,6 +79,11 @@ pub(crate) trait SessionStore {
     /// Deletes every stored pair for `thread`. Missing data is not an error;
     /// permanent deletion must remain retryable after a partial failure.
     fn remove(&mut self, thread: ThreadId) -> Result<(), String>;
+    /// Deletes every session record and transcript owned by this store while
+    /// keeping the store usable. Used only after the user confirms that invalid
+    /// metadata may be destroyed; the lock file and unrelated configuration are
+    /// not removed.
+    fn reset(&mut self) -> Result<(), String>;
 }
 
 pub(crate) fn open() -> Result<Box<dyn SessionStore>, String> {
@@ -147,6 +152,12 @@ impl SessionStore for MemoryStore {
 
     fn remove(&mut self, thread: ThreadId) -> Result<(), String> {
         self.threads.remove(&thread);
+        Ok(())
+    }
+
+    fn reset(&mut self) -> Result<(), String> {
+        self.metadata = None;
+        self.threads.clear();
         Ok(())
     }
 }
@@ -460,6 +471,38 @@ mod platform {
             self.threads.remove(&thread);
             on_disk(&path, absent_as_none(fs::remove_file(&path))).map(|_| ())
         }
+
+        fn reset(&mut self) -> Result<(), String> {
+            // Remove only files this store owns. `store.lock` stays open so the
+            // same handle can immediately save a fresh book; any unrelated file
+            // a user placed in the directory is left alone. Invalidate cached
+            // offsets first so a partial failure can still be retried safely.
+            self.threads.clear();
+            let entries = on_disk(&self.root, fs::read_dir(&self.root))?;
+            for entry in entries {
+                let entry = on_disk(&self.root, entry)?;
+                let name = entry.file_name();
+                let name = name.to_string_lossy();
+                let owned = name == "metadata.json"
+                    || name == "metadata.json.tmp"
+                    || (name.starts_with("thread-") && name.ends_with(".jsonl"));
+                if !owned {
+                    continue;
+                }
+                let path = entry.path();
+                match entry.file_type() {
+                    Ok(kind) if kind.is_dir() => on_disk(&path, fs::remove_dir_all(&path))?,
+                    _ => {
+                        on_disk(&path, absent_as_none(fs::remove_file(&path)))?;
+                    }
+                }
+            }
+            on_disk(
+                &self.root,
+                File::open(&self.root).and_then(|dir| dir.sync_all()),
+            )?;
+            Ok(())
+        }
     }
 
     #[cfg(test)]
@@ -503,7 +546,7 @@ mod platform {
             let dir = TestDir::new();
             let root = dir.0.join("settings");
             let mut store = NativeStore::at(root.clone()).unwrap();
-            let mut book = Book::new(&["general"]);
+            let mut book = Book::demo(&["general"]);
             book.language = crate::i18n::Lang::En;
             book.model_providers.push(ModelProviderSettings {
                 base: "https://model.invalid/v1".into(),
@@ -546,6 +589,21 @@ mod platform {
             assert_eq!(loaded.voice_providers[0].api_key, "voice-test-key");
             assert_eq!(loaded.image_providers[0].api_key, "image-test-key");
             assert_eq!(loaded.doc_providers[0].api_key, "doc-test-key");
+        }
+
+        #[test]
+        fn reset_removes_metadata_and_transcripts_but_keeps_the_lock() {
+            let dir = TestDir::new();
+            let mut store = NativeStore::at(dir.0.clone()).unwrap();
+            exercise_store(&mut store);
+            fs::write(dir.0.join("unrelated.txt"), b"keep").unwrap();
+            store.reset().unwrap();
+            assert_eq!(store.load_metadata().unwrap(), None);
+            assert_eq!(store.len(7).unwrap(), 0);
+            assert!(!dir.0.join("metadata.json").exists());
+            assert!(!dir.0.join("thread-7.jsonl").exists());
+            assert!(dir.0.join("unrelated.txt").exists());
+            assert!(dir.0.join("store.lock").exists());
         }
 
         #[test]
@@ -777,6 +835,31 @@ mod platform {
             }
             Ok(())
         }
+
+        fn reset(&mut self) -> Result<(), String> {
+            let prefix = self.namespace;
+            let length = self
+                .storage
+                .length()
+                .map_err(|error| format!("Could not list sessionStorage keys: {error:?}"))?;
+            let mut keys = Vec::new();
+            for position in 0..length {
+                let key = self
+                    .storage
+                    .key(position)
+                    .map_err(|error| format!("Could not list sessionStorage keys: {error:?}"))?
+                    .ok_or("sessionStorage keys changed while resetting the transcript")?;
+                if key.starts_with(prefix) {
+                    keys.push(key);
+                }
+            }
+            for key in keys {
+                self.storage.remove_item(&key).map_err(|error| {
+                    format!("Could not remove sessionStorage key {key}: {error:?}")
+                })?;
+            }
+            Ok(())
+        }
     }
 
     #[cfg(test)]
@@ -792,6 +875,25 @@ mod platform {
             for key in keys {
                 store.storage.remove_item(&key).unwrap();
             }
+        }
+
+        #[wasm_bindgen_test::wasm_bindgen_test]
+        fn reset_removes_only_this_session_namespace() {
+            let namespace = "ziel:session-store-reset:v1:";
+            let mut store = BrowserStore::new(namespace).unwrap();
+            clear(&store);
+            exercise_store(&mut store);
+            let config_key = "ziel:sessions-v1:config.toml";
+            store.storage.set_item(config_key, "keep").unwrap();
+            store.reset().unwrap();
+            assert_eq!(store.load_metadata().unwrap(), None);
+            assert_eq!(store.len(7).unwrap(), 0);
+            assert_eq!(
+                store.storage.get_item(config_key).unwrap().as_deref(),
+                Some("keep")
+            );
+            store.storage.remove_item(config_key).unwrap();
+            clear(&store);
         }
 
         #[wasm_bindgen_test::wasm_bindgen_test]
@@ -845,6 +947,16 @@ mod tests {
             sources: Vec::new(),
             notices: Vec::new(),
         }
+    }
+
+    #[test]
+    fn memory_reset_clears_metadata_and_threads() {
+        let mut store = MemoryStore::default();
+        exercise_store(&mut store);
+        store.reset().unwrap();
+        assert_eq!(store.load_metadata().unwrap(), None);
+        assert_eq!(store.len(7).unwrap(), 0);
+        assert!(store.page(7, usize::MAX, 10).unwrap().is_empty());
     }
 
     pub(crate) fn exercise_store(store: &mut dyn SessionStore) {

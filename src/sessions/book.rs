@@ -1,47 +1,57 @@
 use super::context::excerpt;
 use super::*;
 
+/// The permanent Chat container. Index 0 is part of the book format; a fresh
+/// profile has no named workspace, but this row always exists.
+fn chat_workspace() -> Workspace {
+    Workspace {
+        title: "Chat".into(),
+        root: None,
+        default_config: None,
+        auto_memory: false,
+        archived: false,
+        nodes: Vec::new(),
+    }
+}
+
+/// Test-only sample workspace used by [`Book::demo`].
+#[cfg(test)]
+fn example_workspace() -> Workspace {
+    Workspace {
+        title: EXAMPLE_WORKSPACE.into(),
+        root: None,
+        default_config: None,
+        auto_memory: true,
+        archived: false,
+        nodes: Vec::new(),
+    }
+}
+
 impl Book {
-    pub fn new(chat_names: &[&str]) -> Self {
-        let default_config = AiConfig::default();
-        let sessions = chat_names
-            .iter()
-            .copied()
-            .map(|title| (CHAT_CONTAINER, title))
-            .chain([(1, "Programming an edi...")])
-            .enumerate()
-            .map(|(index, (workspace, title))| {
-                Session::new(
-                    title.into(),
-                    workspace,
-                    index as u64 + 1,
-                    default_config.clone(),
-                )
-            })
-            .collect();
+    /// A fresh profile starts with the permanent Chat container and exactly one
+    /// empty conversation. Release builds must not ship demo chats or a sample
+    /// named workspace; those only exist in the `Book::demo` test fixture.
+    pub fn new() -> Self {
+        let mut book = Self::shell(Lang::detect());
+        let title = crate::i18n::t(book.language, crate::i18n::Key::DefaultChatTitle).to_owned();
+        book.next_id = 2;
+        book.workspaces = vec![chat_workspace()];
+        book.sessions = vec![Session::new(
+            title,
+            CHAT_CONTAINER,
+            1,
+            book.default_config.clone(),
+        )];
+        book
+    }
+
+    fn shell(language: Lang) -> Self {
         Self {
             version: 3,
-            next_id: chat_names.len() as u64 + 2,
-            workspaces: vec![
-                Workspace {
-                    title: "Chat".into(),
-                    root: None,
-                    default_config: None,
-                    auto_memory: false,
-                    archived: false,
-                    nodes: Vec::new(),
-                },
-                Workspace {
-                    title: EXAMPLE_WORKSPACE.into(),
-                    root: None,
-                    default_config: None,
-                    auto_memory: true,
-                    archived: false,
-                    nodes: Vec::new(),
-                },
-            ],
-            sessions,
-            default_config,
+            next_id: 0,
+            workspaces: Vec::new(),
+            sessions: Vec::new(),
+            default_config: AiConfig::default(),
             last_session: None,
             model_cache: Vec::new(),
             user_memory: Vec::new(),
@@ -49,7 +59,7 @@ impl Book {
             model_providers: Vec::new(),
             endpoint_base: String::new(),
             endpoint_bases: Vec::new(),
-            language: crate::i18n::Lang::detect(),
+            language,
             theme: crate::theme::ThemeKind::default(),
             light_theme: crate::theme::ThemeKind::DefaultLight,
             dark_theme: crate::theme::ThemeKind::DefaultDark,
@@ -70,6 +80,32 @@ impl Book {
             layouts: BTreeMap::new(),
             prompts: Default::default(),
         }
+    }
+
+    /// Test/demo fixture retained for layout and migration tests. It is not
+    /// compiled into release builds and never seeds a user profile.
+    #[cfg(test)]
+    pub fn demo(chat_names: &[&str]) -> Self {
+        let mut book = Self::shell(Lang::detect());
+        let default_config = book.default_config.clone();
+        book.next_id = chat_names.len() as u64 + 2;
+        book.workspaces = vec![chat_workspace(), example_workspace()];
+        book.sessions = chat_names
+            .iter()
+            .copied()
+            .map(|title| (CHAT_CONTAINER, title))
+            .chain([(1, "Programming an edi...")])
+            .enumerate()
+            .map(|(index, (workspace, title))| {
+                Session::new(
+                    title.into(),
+                    workspace,
+                    index as u64 + 1,
+                    default_config.clone(),
+                )
+            })
+            .collect();
+        book
     }
 
     /// Node lookup restricted to the workspace that owns it. A session must
@@ -146,12 +182,13 @@ impl Book {
         repo: bool,
     ) -> Result<u64, NodeError> {
         self.validate_node(workspace, title, folder, prompt)?;
+        let folder = normalize_node_folder(folder)?;
         let id = self.next_id;
         self.next_id = id.checked_add(1).ok_or(NodeError::IdExhausted)?;
         self.workspaces[workspace].nodes.push(Node {
             id,
             title: title.trim().into(),
-            folder: folder.trim().into(),
+            folder,
             prompt: prompt.trim().into(),
             repo,
         });
@@ -204,7 +241,7 @@ impl Book {
             serde_json::from_str(&json).map_err(|e| format!("无法读取会话目录：{e}"))?;
         let mut ids = HashSet::new();
         if !matches!(book.version, 1..=3)
-            || book.workspaces.len() < 2
+            || book.workspaces.is_empty()
             || book.sessions.is_empty()
             || book.sessions.iter().any(|s| {
                 s.workspace >= book.workspaces.len()
@@ -233,6 +270,16 @@ impl Book {
         }) {
             return Err("会话目录中的节点索引无效，原数据未改动".into());
         }
+        // Normalize legal folder spellings from older configs so the UI and
+        // worktree code agree on one representation. Invalid values are left for
+        // the config validator to report instead of being silently rewritten.
+        for workspace in &mut book.workspaces {
+            for node in &mut workspace.nodes {
+                if let Ok(folder) = normalize_node_folder(&node.folder) {
+                    node.folder = folder;
+                }
+            }
+        }
         book.migrate_worktree_nodes()?;
         // Drop references to missing nodes and Git state that would otherwise be
         // invisible or unusable. The transcripts themselves are never touched.
@@ -260,8 +307,13 @@ impl Book {
         }
         // The old built-in container shared the outer group's label. Keep its index and
         // transcripts but give it a separate display name now that it has its own header.
-        if book.workspaces[1].title == "Workspace" && book.workspaces[1].root.is_none() {
-            book.workspaces[1].title = EXAMPLE_WORKSPACE.into();
+        // A book may legitimately have only the Chat container, so never index the
+        // second workspace without checking.
+        if let Some(workspace) = book.workspaces.get_mut(1)
+            && workspace.title == "Workspace"
+            && workspace.root.is_none()
+        {
+            workspace.title = EXAMPLE_WORKSPACE.into();
         }
         // Version 1 only stored one active theme. Seed the two toggle slots from
         // it so an existing Catppuccin choice remains the matching side instead

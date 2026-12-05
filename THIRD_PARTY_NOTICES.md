@@ -2,6 +2,11 @@
 
 This file is generated from the dependency metadata in `Cargo.lock` and the LICENSE/COPYING files shipped with each crate. Full license texts are in [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md) and `licenses/`.
 
+The Linux browser helper includes **Servo 0.8.0**, by [The Servo Project
+Developers](https://github.com/servo/servo), under the MPL-2.0. The Linux bundle
+includes the upstream `licenses/servo/third-party.html` for Servo's
+dependencies, including SpiderMonkey, and `licenses/servo/MPL-2.0.txt`.
+
 ## Copyright and attribution per dependency
 
 - **ab_glyph 0.2.32** — Apache-2.0 — Alex Butler <alexheretic@gmail.com>

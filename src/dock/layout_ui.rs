@@ -4,7 +4,7 @@
 //! while the user drags a separator) and stored in `Book.layouts`, keyed by the
 //! session's root thread. Switching sessions saves the current dock and loads
 //! the target session's dock; terminal runtime state is per dock, so switching
-//! releases PTYs rather than leaking them across sessions.
+//! releases PTYs and browser pages rather than leaking them across sessions.
 //!
 //! Restoration is validated: the layout must contain exactly one conversation
 //! tab; tabs whose document/provider no longer exists are dropped; file paths
@@ -69,12 +69,13 @@ impl Harness {
         self.focus_prompt_editor = None;
     }
 
-    /// PTYs and their in-memory connection drafts belong to one physical dock.
+    /// PTYs, connection drafts and browser pages belong to one physical dock.
     /// Buffers keyed by file/prompt/adapter identity intentionally survive.
     pub(crate) fn release_dock_runtimes(&mut self) {
         for id in self.panes.tab_ids() {
             self.terminals.remove(&id);
             self.terminal_drafts.remove(&id);
+            self.browsers.remove(&id);
             if self.terminal_settings == Some(id) {
                 self.terminal_settings = None;
             }
@@ -139,6 +140,7 @@ impl Harness {
             PaneContent::Usage => StoredView::Usage,
             PaneContent::Terminal => StoredView::Terminal,
             PaneContent::Files => StoredView::Files,
+            PaneContent::Browser => StoredView::Browser,
             PaneContent::Markdown(path) => StoredView::Markdown {
                 path: self.layout_relative(index, path)?,
             },
@@ -187,7 +189,8 @@ impl Harness {
             StoredView::Conversation
             | StoredView::Usage
             | StoredView::Terminal
-            | StoredView::Files => true,
+            | StoredView::Files
+            | StoredView::Browser => true,
             // A tag from a newer build: keep the session store readable but
             // never recreate a view this build does not understand.
             StoredView::Unknown => false,
@@ -202,6 +205,7 @@ impl Harness {
             StoredView::Usage => PaneContent::Usage,
             StoredView::Terminal => PaneContent::Terminal,
             StoredView::Files => PaneContent::Files,
+            StoredView::Browser => PaneContent::Browser,
             StoredView::Markdown { path } => {
                 let (root, full) = self.layout_file(index, path)?;
                 let text = crate::read_markdown(&root, &full, lang).ok()?;
@@ -292,6 +296,30 @@ mod tests {
 
     fn bounds() -> egui::Rect {
         egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1200., 700.))
+    }
+
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    fn browser_tabs_restore_without_reusing_live_state() {
+        let ctx = egui::Context::default();
+        let mut app = Harness::new(&ctx);
+        let first = app.selected;
+        let second = if first == 0 { 1 } else { 0 };
+        let browser = app.panes.open_tab_at(PaneContent::Browser, None).unwrap();
+        let other = app.panes.open_tab_at(PaneContent::Browser, None).unwrap();
+        app.browsers.insert(browser, Default::default());
+        app.browsers.insert(other, Default::default());
+
+        app.close_pane_tab(other).unwrap();
+        assert!(app.browsers.contains_key(&browser));
+        assert!(!app.browsers.contains_key(&other));
+
+        app.select_session(second);
+        assert!(app.browsers.is_empty());
+        assert!(app.panes.find_view(&PaneContent::Browser).is_none());
+        app.select_session(first);
+        assert_eq!(app.panes.content_of(browser), Some(PaneContent::Browser));
+        assert!(app.browsers.is_empty());
     }
 
     #[cfg_attr(not(target_arch = "wasm32"), test)]

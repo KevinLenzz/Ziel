@@ -74,6 +74,14 @@ pub(crate) fn t(key: Key) -> &'static str {
             "Compatible endpoints provide text generation; sessions can expose a web-search tool to the model. Other tools and undeclared thinking levels are not executed."
         }
         NewSession => "New session",
+        DefaultChatTitle => "New chat",
+        StorageResetAction => "Delete data…",
+        StorageResetTitle => "Delete storage data",
+        StorageResetWarning => "Warning: deleting this data cannot be undone",
+        StorageResetNo => "No",
+        StorageResetYes => "Yes",
+        StorageResetDone => "Storage data deleted; restart Ziel",
+        StorageResetFailed => "Failed to delete storage data",
         NewWorkspace => "New workspace",
         Merge => "Merge worktree",
         Manage => "Session manager",
@@ -86,7 +94,9 @@ pub(crate) fn t(key: Key) -> &'static str {
         NodeName => "Node name",
         NodeNameHint => "Required, for example editor core",
         NodeFolder => "Subfolder",
-        NodeFolderHint => "Relative to the workspace root, e.g. crates/core",
+        NodeFolderHint => {
+            "Relative to the workspace root, e.g. crates/core; use . for the root itself"
+        }
         NodePrompt => "Node prompt",
         NodePromptHint => "Required; added to the context of every session in this node",
         NodeRepo => "Git repository node",
@@ -197,6 +207,35 @@ pub(crate) fn t(key: Key) -> &'static str {
         ViewTerminal => "Terminal",
         ViewFiles => "File tree",
         ViewUsage => "Usage",
+        ViewBrowser => "Browser",
+        #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
+        BrowserAddress => "Address",
+        #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
+        BrowserInvalidAddress => "Enter a valid HTTP or HTTPS address without credentials.",
+        #[cfg(target_os = "linux")]
+        BrowserGo => "Go",
+        #[cfg(target_os = "linux")]
+        BrowserBack => "Back",
+        #[cfg(target_os = "linux")]
+        BrowserForward => "Forward",
+        #[cfg(target_os = "linux")]
+        BrowserReload => "Reload",
+        #[cfg(target_os = "linux")]
+        BrowserPage => "Web page. Press Escape to leave page focus.",
+        #[cfg(target_os = "linux")]
+        BrowserRendererFailed => "The browser stopped. Open the address again to restart it.",
+        #[cfg(target_os = "linux")]
+        BrowserNavigationBlocked => "The browser blocked an unsupported address.",
+        #[cfg(target_os = "linux")]
+        BrowserDisplayUnavailable => "The browser needs an X11 or XWayland display.",
+        #[cfg(target_arch = "wasm32")]
+        BrowserNewTab => "Open in new tab",
+        #[cfg(target_arch = "wasm32")]
+        BrowserOpenFailed => "The browser could not open a new tab.",
+        #[cfg(target_arch = "wasm32")]
+        BrowserWebFallback => "Ziel Web opens pages in a new browser tab.",
+        #[cfg(not(target_arch = "wasm32"))]
+        BrowserEngineUnavailable => "This build does not include the Servo browser engine.",
         PaneTooSmall => "Not enough space to split",
         ChooseFolder => "Choose folder…",
         FolderPickUnavailable => {

@@ -12,8 +12,8 @@ pub use egui::__run_test_ctx;
 use egui::text::TextWrapping;
 use egui::{
     Align, Color32, Context, CornerRadius, CursorIcon, FontId, FontSelection, Id, LayerId, Order,
-    Rect, Sense, Shadow, Stroke, TextWrapMode, TextureId, Ui, UiBuilder, Vec2, WidgetText, pos2,
-    vec2,
+    Rect, Role, Sense, Shadow, Stroke, StrokeKind, TextWrapMode, TextureId, Ui, UiBuilder, Vec2,
+    WidgetInfo, WidgetText, pos2, vec2,
 };
 
 pub(crate) const TOAST_WIDTH: f32 = 180.;
@@ -194,14 +194,15 @@ impl Toasts {
     /// Displays the queue using the host's theme-aware textures. The host owns
     /// the texture handles and supplies IDs on every frame, so themes can change
     /// without leaving stale textures in queued notifications.
+    /// Returns the id of an action button clicked in this frame, if any.
     pub fn show(
         &mut self,
         ctx: &Context,
         level_icon: impl Fn(&ToastLevel) -> Option<ToastIcon>,
         close_icon: ToastIcon,
-    ) {
+    ) -> Option<u32> {
         if self.toasts.is_empty() {
-            return;
+            return None;
         }
         let Self {
             anchor,
@@ -238,6 +239,7 @@ impl Toasts {
 
         let visuals = ctx.global_style().visuals.widgets.noninteractive;
         let mut update = false;
+        let mut clicked_action = None;
 
         toasts.retain_mut(|toast| {
             // Start disappearing expired toasts
@@ -284,8 +286,29 @@ impl Toasts {
             );
             let (caption_width, caption_height) =
                 (caption_galley.rect.width(), caption_galley.rect.height());
-            toast.width = chrome_width + caption_width;
-            toast.height = padding.y.mul_add(2., icon_height.max(caption_height));
+            let action_galley = toast.action.as_ref().map(|action| {
+                WidgetText::from(action.label.as_str()).into_galley_impl(
+                    ctx,
+                    &style,
+                    TextWrapping::from_wrap_mode_and_width(TextWrapMode::Extend, f32::INFINITY),
+                    FontSelection::FontId(font.clone()),
+                    Align::LEFT,
+                )
+            });
+            let action_padding = vec2(8., 4.);
+            let action_button =
+                action_galley.map(|galley| (galley.rect.size() + action_padding * 2., galley));
+            let action_gap = if action_button.is_some() { 6. } else { 0. };
+            let action_height = action_button.as_ref().map_or(0., |(size, _)| size.y);
+            let first_row_height = icon_height.max(caption_height);
+            toast.width = (chrome_width + caption_width).max(
+                action_button
+                    .as_ref()
+                    .map_or(0., |(size, _)| padding.x * 2. + size.x),
+            );
+            toast.height = padding
+                .y
+                .mul_add(2., first_row_height + action_gap + action_height);
 
             // Measure before anchoring so wrapping never leaves one frame's geometry
             // (including the close target and following toast) in the old viewport.
@@ -317,9 +340,10 @@ impl Toasts {
             p.rect_filled(rect, rounding, visuals.bg_fill);
 
             let uv = Rect::from_min_max(pos2(0., 0.), pos2(1., 1.));
+            let first_row_center = rect.top() + padding.y + first_row_height / 2.;
             let icon_rect = |left| {
                 Rect::from_min_size(
-                    pos2(left, rect.center().y - icon_size / 2.),
+                    pos2(left, first_row_center - icon_size / 2.),
                     Vec2::splat(icon_size),
                 )
             };
@@ -330,11 +354,52 @@ impl Toasts {
             p.galley(
                 pos2(
                     rect.left() + padding.x + icon_width_padded,
-                    rect.center().y - caption_height / 2.,
+                    first_row_center - caption_height / 2.,
                 ),
                 caption_galley,
                 visuals.fg_stroke.color,
             );
+
+            if let Some((size, galley)) = action_button {
+                let action_rect = Rect::from_min_size(
+                    pos2(
+                        rect.left() + padding.x,
+                        rect.top() + padding.y + first_row_height + action_gap,
+                    ),
+                    size,
+                );
+                let response = ui
+                    .interact(action_rect, id.with("action"), Sense::click())
+                    .on_hover_cursor(CursorIcon::PointingHand);
+                let widgets = &style.visuals.widgets;
+                let button_visuals = if response.is_pointer_button_down_on() {
+                    &widgets.active
+                } else if response.hovered() {
+                    &widgets.hovered
+                } else {
+                    &widgets.inactive
+                };
+                p.rect_filled(action_rect, rounding, button_visuals.bg_fill);
+                p.rect_stroke(
+                    action_rect,
+                    rounding,
+                    button_visuals.bg_stroke,
+                    StrokeKind::Inside,
+                );
+                p.galley(
+                    action_rect.center() - galley.rect.size() / 2.,
+                    galley,
+                    button_visuals.fg_stroke.color,
+                );
+                if let Some(action) = &toast.action {
+                    response.widget_info(|| {
+                        WidgetInfo::labeled(Role::Button, response.enabled(), &action.label)
+                    });
+                    if response.clicked() {
+                        clicked_action = Some(action.id);
+                    }
+                }
+            }
 
             if toast.closable {
                 let screen_cross = icon_rect(rect.right() - padding.x - icon_size);
@@ -393,6 +458,7 @@ impl Toasts {
         if update {
             ctx.request_repaint();
         }
+        clicked_action
     }
 }
 

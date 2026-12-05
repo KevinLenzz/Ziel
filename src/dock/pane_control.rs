@@ -207,6 +207,7 @@ pub(crate) fn view_name(content: &PaneContent) -> String {
         PaneContent::Usage => "usage".into(),
         PaneContent::Terminal => "terminal".into(),
         PaneContent::Files => "files".into(),
+        PaneContent::Browser => "browser".into(),
         PaneContent::Markdown(_) => "markdown".into(),
         PaneContent::Editor(_) => "editor".into(),
         PaneContent::AdapterScript(_) => "adapter-script".into(),

@@ -49,6 +49,13 @@ impl ToastState {
     }
 }
 
+/// Optional button shown below the caption. The host receives `id` from
+/// [`crate::Toasts::show`] when the user activates it.
+pub struct ToastAction {
+    pub(crate) label: String,
+    pub(crate) id: u32,
+}
+
 /// Container for options for initlizing toasts
 pub struct ToastOptions {
     duration: Option<Duration>,
@@ -62,6 +69,7 @@ pub struct Toast {
     pub(crate) id: u64,
     pub(crate) level: ToastLevel,
     pub(crate) caption: WidgetText,
+    pub(crate) action: Option<ToastAction>,
     // (initial, current)
     pub(crate) duration: Option<(f32, f32)>,
     pub(crate) height: f32,
@@ -93,6 +101,7 @@ impl Toast {
         Self {
             id: 0,
             caption: caption.into(),
+            action: None,
             height: TOAST_HEIGHT,
             width: TOAST_WIDTH,
             duration: options.duration.map(|dur| {
@@ -179,6 +188,16 @@ impl Toast {
     /// Change the level of the toast
     pub fn level(&mut self, level: ToastLevel) -> &mut Self {
         self.level = level;
+        self
+    }
+
+    /// Adds a button below the caption. The id is returned by
+    /// [`crate::Toasts::show`] when the button is clicked.
+    pub fn action(&mut self, label: impl Into<String>, id: u32) -> &mut Self {
+        self.action = Some(ToastAction {
+            label: label.into(),
+            id,
+        });
         self
     }
 

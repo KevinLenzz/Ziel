@@ -6,6 +6,7 @@ Ziel directly uses the open-source projects below. Where a project offers multip
 - **MIT**: [cfb](https://github.com/mdsteele/rust-cfb), [egui-notify](https://github.com/ItsEthra/egui-notify), [egui_dock](https://github.com/anhosh/egui_dock), [egui_ltreeview](https://github.com/LennysLounge/egui_ltreeview), [mermaid-svg](https://github.com/xmiksay/mermaid), [pdf-extract](https://github.com/jrmuizel/pdf-extract), [pulldown-cmark](https://github.com/raphlinus/pulldown-cmark), [pulldown-latex](https://github.com/Carlosted/pulldown-latex), [rfd](https://github.com/PolyMeilex/rfd), [zip](https://github.com/zip-rs/zip2)
 - **Apache-2.0 OR MIT**: [futures-lite](https://github.com/smol-rs/futures-lite), [hayro](https://github.com/LaurenzV/hayro), [resvg](https://github.com/linebender/resvg)
 - **BSD-3-Clause**: [tiny-skia](https://github.com/linebender/tiny-skia)
+- **MPL-2.0**: [Servo](https://github.com/servo/servo) v0.8.0 powers the Linux browser pane in a separate executable. Its upstream license and dependency notices ship under `licenses/servo/` in the Linux bundle.
 - **MIT AND ISC**: [lucide-static-svg](https://github.com/scottcg/lucide-svg-static) (Lucide icons are ISC; crate code is MIT)
 - **Unlicense/MIT**: [walkdir](https://github.com/BurntSushi/walkdir)
 - **Fonts**: [STIX Two Math](https://github.com/stipub/stixfonts) (SIL OFL 1.1, `assets/fonts/STIX-Two-OFL.txt`) and [Tektur](https://github.com/hyvyys/Tektur) (SIL OFL 1.1, `assets/Tektur-OFL.txt`)

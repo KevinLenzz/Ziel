@@ -71,6 +71,7 @@ pub(crate) fn pane_content_title(harness: &Harness, content: &PaneContent) -> St
         PaneContent::Usage => Key::ViewUsage,
         PaneContent::Terminal => Key::ViewTerminal,
         PaneContent::Files => Key::ViewFiles,
+        PaneContent::Browser => Key::ViewBrowser,
         PaneContent::Markdown(_) => Key::ViewMarkdown,
         PaneContent::Editor(_) | PaneContent::AdapterScript(_) | PaneContent::PromptEditor(_) => {
             Key::ViewEditor

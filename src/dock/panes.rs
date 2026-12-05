@@ -67,6 +67,7 @@ pub(crate) enum PaneContent {
     Usage,
     Terminal,
     Files,
+    Browser,
     /// A read-only Markdown document opened from the file tree.
     Markdown(PathBuf),
     /// An editable text/code file opened from the file tree.
@@ -103,7 +104,7 @@ impl PaneContent {
 
     /// Identity-scoped views address one specific document/prompt/adapter, so
     /// reopening the same identity focuses its tab instead of duplicating it.
-    /// Type-scoped views (terminal, files, diff, usage) may be opened any
+    /// Type-scoped views (terminal, files, browser, diff, usage) may be opened any
     /// number of times; the only unique pane is the conversation.
     pub(crate) fn reuses_existing_tab(&self) -> bool {
         matches!(

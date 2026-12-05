@@ -9,9 +9,10 @@ use std::{
 
 use eframe::egui;
 
+#[cfg(test)]
+use crate::{ANSWER, CHAT_NAMES, Pair, QUESTION};
 use crate::{
-    ANSWER, Art, CHAT_NAMES, Conversation, Harness, LlmConnection, Notice, Outcome, Pair, QUESTION,
-    TaskStatus, VoiceInput,
+    Art, Conversation, Harness, LlmConnection, Notice, Outcome, TaskStatus, VoiceInput,
     adapter_editor::AdapterScript,
     adapter_ui::{adapter_actions, docs_button},
     agent_runtime::{ReviewPresentation, ReviewRequest, RuntimeOptions, SearchRequest},
@@ -43,6 +44,13 @@ use crate::{
     workspace_session_row,
 };
 
+/// A session store that opened but whose metadata failed validation. Keeping
+/// the handle lets the user delete the offending files from the storage
+/// notification without a second open (and without racing another instance).
+pub(crate) struct StorageRecovery {
+    pub(crate) store: Box<dyn SessionStore>,
+}
+
 mod commands;
 mod dialogs;
 mod settings;
@@ -53,40 +61,95 @@ mod workspace;
 pub(crate) fn restore(
     storage: Result<Box<dyn SessionStore>, String>,
     config_io: ConfigIo,
-) -> (Book, Box<dyn SessionStore>, Notice, bool, ConfigState) {
-    fn seed(store: &mut dyn SessionStore) -> Result<Book, String> {
-        let book = Book::new(&CHAT_NAMES);
-        for (index, title) in CHAT_NAMES.iter().enumerate() {
-            let thread = book.sessions[index].thread().id;
-            if store.len(thread)? == 0 {
-                let pair = if index == 3 {
-                    Pair::new(QUESTION, ANSWER)
-                } else {
-                    Pair::new(*title, "")
-                };
-                store.append(thread, &pair.stored())?;
+) -> (
+    Book,
+    Box<dyn SessionStore>,
+    Notice,
+    bool,
+    ConfigState,
+    Option<StorageRecovery>,
+) {
+    /// Test fixtures keep the old demo chats so layout tests stay independent
+    /// of a real profile. Release builds seed one empty Chat session.
+    fn seed(store: &mut dyn SessionStore) -> Result<(Book, bool), String> {
+        #[cfg(test)]
+        {
+            let book = Book::demo(&CHAT_NAMES);
+            for (index, title) in CHAT_NAMES.iter().enumerate() {
+                let thread = book.sessions[index].thread().id;
+                if store.len(thread)? == 0 {
+                    let pair = if index == 3 {
+                        Pair::new(QUESTION, ANSWER)
+                    } else {
+                        Pair::new(*title, "")
+                    };
+                    store.append(thread, &pair.stored())?;
+                }
             }
+            book.save(store)?;
+            Ok((book, true))
         }
-        book.save(store)?;
-        Ok(book)
+        #[cfg(not(test))]
+        {
+            let book = Book::new();
+            book.save(store)?;
+            Ok((book, false))
+        }
     }
-    let result = storage.and_then(|mut store| match Book::load(&*store)? {
-        Some(book) => Ok((book, store, "".into(), false)),
-        None => {
-            let book = seed(&mut *store)?;
-            Ok((book, store, "".into(), true))
+    fn fallback() -> Book {
+        #[cfg(test)]
+        {
+            Book::demo(&CHAT_NAMES)
         }
-    });
-    let (mut book, mut store, mut status, demo) = match result {
-        Ok(result) => result,
+        #[cfg(not(test))]
+        {
+            Book::new()
+        }
+    }
+    let (mut book, mut store, mut status, demo, recovery) = match storage {
+        Ok(mut store) => match Book::load(&*store) {
+            Ok(Some(book)) => (book, store, Notice::Text("".into()), false, None),
+            Ok(None) => match seed(&mut *store) {
+                Ok((book, demo)) => (book, store, Notice::Text("".into()), demo, None),
+                Err(error) => {
+                    let mut memory = session_store::memory();
+                    let book = seed(&mut *memory).map_or_else(|_| fallback(), |row| row.0);
+                    (
+                        book,
+                        memory,
+                        Notice::StorageUnavailable(
+                            format!("存储不可用：本次仅保存在内存中。{error}").into(),
+                        ),
+                        cfg!(test),
+                        Some(StorageRecovery { store }),
+                    )
+                }
+            },
+            Err(error) => {
+                let mut memory = session_store::memory();
+                let book = seed(&mut *memory).map_or_else(|_| fallback(), |row| row.0);
+                (
+                    book,
+                    memory,
+                    Notice::StorageUnavailable(
+                        format!("存储不可用：本次仅保存在内存中。{error}").into(),
+                    ),
+                    cfg!(test),
+                    Some(StorageRecovery { store }),
+                )
+            }
+        },
         Err(error) => {
-            let mut store = session_store::memory();
-            let book = seed(&mut *store).unwrap_or_else(|_| Book::new(&CHAT_NAMES));
+            let mut memory = session_store::memory();
+            let book = seed(&mut *memory).map_or_else(|_| fallback(), |row| row.0);
             (
                 book,
-                store,
-                Notice::Text(format!("存储不可用：本次仅保存在内存中。{error}").into()),
-                true,
+                memory,
+                Notice::StorageUnavailable(
+                    format!("存储不可用：本次仅保存在内存中。{error}").into(),
+                ),
+                cfg!(test),
+                None,
             )
         }
     };
@@ -94,7 +157,7 @@ pub(crate) fn restore(
     if config.error.is_some() && matches!(&status, Notice::Text(text) if text.is_empty()) {
         status = Notice::Error(config.error.clone().unwrap_or_default().into());
     }
-    (book, store, status, demo, config)
+    (book, store, status, demo, config, recovery)
 }
 
 /// Applies the TOML document before the first UI frame, or creates it from the
@@ -194,6 +257,9 @@ pub(crate) enum Dialog {
         target: ArchiveDeleteTarget,
     },
     Manage,
+    /// Confirmation opened from the storage-unavailable toast. Deleting the
+    /// invalid metadata and its transcripts is permanent.
+    StorageReset,
     PickView {
         direction: crate::panes::Direction,
     },
@@ -203,6 +269,7 @@ pub(crate) enum Dialog {
 pub(crate) enum DialogAction {
     Confirm,
     CreateWithWorktree,
+    DeleteStorage,
     Cancel,
     Pick(crate::panes::PaneContent),
 }

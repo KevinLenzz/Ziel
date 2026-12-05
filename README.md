@@ -60,6 +60,11 @@ cd ziel-<version>-x86_64-unknown-linux-gnu
 ./Ziel
 ```
 
+Keep `libexec/ziel-servo` next to `Ziel` in the unpacked directory for the
+Browser pane. The Linux bundle includes this pinned Servo helper; it uses the
+system's graphics libraries and needs an X11 or XWayland display. It does not
+require a separate browser install.
+
 ### Web
 
 Download `ziel-<version>-web.html` and open it in a browser. The file contains the JavaScript, wasm, and license notices, so no extra files, zip extraction, or server is required. Serving it over HTTP(S) also works.
@@ -69,6 +74,10 @@ Download `ziel-<version>-web.html` and open it in a browser. The file contains t
 ```sh
 cargo run --locked --target x86_64-unknown-linux-gnu
 ```
+
+To add the Browser pane renderer to a local build, run
+`bash scripts/build-servo.sh tmp/servo-v0.8.0 target/x86_64-unknown-linux-gnu/debug`.
+This downloads the pinned Servo sources and builds the separate helper.
 
 ```sh
 rustup target add wasm32-unknown-unknown
@@ -90,4 +99,4 @@ Ziel is licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE).
 
 ## Thanks
 
-Ziel is built with [egui](https://github.com/emilk/egui), [eframe](https://github.com/emilk/egui/tree/main/crates/eframe), [egui_dock](https://github.com/anhosh/egui_dock), [rig](https://github.com/0xPlaygrounds/rig), [rhai](https://github.com/rhaiscript/rhai), [resvg](https://github.com/linebender/resvg), [tiny-skia](https://github.com/linebender/tiny-skia), [pulldown-cmark](https://github.com/raphlinus/pulldown-cmark), [lucide-static-svg](https://github.com/scottcg/lucide-svg-static), and many transitive dependencies. The full credited list is in [docs/third-party.md](docs/third-party.md); legal texts are in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Ziel is built with [egui](https://github.com/emilk/egui), [eframe](https://github.com/emilk/egui/tree/main/crates/eframe), [egui_dock](https://github.com/anhosh/egui_dock), [rig](https://github.com/0xPlaygrounds/rig), [rhai](https://github.com/rhaiscript/rhai), [resvg](https://github.com/linebender/resvg), [tiny-skia](https://github.com/linebender/tiny-skia), [pulldown-cmark](https://github.com/raphlinus/pulldown-cmark), [lucide-static-svg](https://github.com/scottcg/lucide-svg-static), , [Servo](https://github.com/servo/servo) for the optional Linux browser pane, and many transitive dependencies. The full credited list is in [docs/third-party.md](docs/third-party.md); legal texts are in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

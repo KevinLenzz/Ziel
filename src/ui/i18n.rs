@@ -127,6 +127,14 @@ pub(crate) enum Key {
     WasmCors,
     ModelsFooter,
     NewSession,
+    DefaultChatTitle,
+    StorageResetAction,
+    StorageResetTitle,
+    StorageResetWarning,
+    StorageResetNo,
+    StorageResetYes,
+    StorageResetDone,
+    StorageResetFailed,
     NewWorkspace,
     Merge,
     Manage,
@@ -232,6 +240,35 @@ pub(crate) enum Key {
     ViewTerminal,
     ViewFiles,
     ViewUsage,
+    ViewBrowser,
+    #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
+    BrowserAddress,
+    #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
+    BrowserInvalidAddress,
+    #[cfg(target_os = "linux")]
+    BrowserGo,
+    #[cfg(target_os = "linux")]
+    BrowserBack,
+    #[cfg(target_os = "linux")]
+    BrowserForward,
+    #[cfg(target_os = "linux")]
+    BrowserReload,
+    #[cfg(target_os = "linux")]
+    BrowserPage,
+    #[cfg(target_os = "linux")]
+    BrowserRendererFailed,
+    #[cfg(target_os = "linux")]
+    BrowserNavigationBlocked,
+    #[cfg(target_os = "linux")]
+    BrowserDisplayUnavailable,
+    #[cfg(target_arch = "wasm32")]
+    BrowserNewTab,
+    #[cfg(target_arch = "wasm32")]
+    BrowserOpenFailed,
+    #[cfg(target_arch = "wasm32")]
+    BrowserWebFallback,
+    #[cfg(not(target_arch = "wasm32"))]
+    BrowserEngineUnavailable,
     PaneTooSmall,
     ChooseFolder,
     FolderPickUnavailable,

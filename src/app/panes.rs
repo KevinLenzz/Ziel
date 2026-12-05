@@ -706,6 +706,7 @@ impl TabViewer for PaneViewer<'_, '_> {
         match tab.content {
             PaneContent::Conversation
             | PaneContent::Files
+            | PaneContent::Browser
             | PaneContent::Markdown(_)
             | PaneContent::Editor(_)
             | PaneContent::AdapterScript(_)
@@ -758,6 +759,11 @@ impl TabViewer for PaneViewer<'_, '_> {
                 .harness
                 .paint_work_pane(ui, self.art, body, &tab.content),
             PaneContent::Files => self.harness.paint_files(ui, self.art, body, tab.id),
+            PaneContent::Browser => self.harness.browsers.entry(tab.id).or_default().show(
+                ui,
+                self.art.scale,
+                self.harness.book.language,
+            ),
             PaneContent::Markdown(path) => self.harness.paint_markdown(ui, self.art, body, path),
             PaneContent::Editor(path) => self.harness.paint_editor(ui, self.art, body, path),
             PaneContent::AdapterScript(script) => self

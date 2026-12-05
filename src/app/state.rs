@@ -29,7 +29,8 @@ impl Harness {
         storage: Result<Box<dyn SessionStore>, String>,
         config_io: config_file::ConfigIo,
     ) -> Self {
-        let (book, store, status, demo, config) = session_ui::restore(storage, config_io);
+        let (book, store, status, demo, config, storage_recovery) =
+            session_ui::restore(storage, config_io);
         let mut controls = SessionControls::for_book(&book);
         controls.config = config;
         let selected = book.starting_session(3);
@@ -43,7 +44,11 @@ impl Harness {
             .iter()
             .enumerate()
             .map(|(index, _)| {
+                #[cfg(test)]
                 let mut view = Conversation::default();
+                #[cfg(not(test))]
+                let view = Conversation::default();
+                #[cfg(test)]
                 if demo {
                     if let Some(status) = DEMO_CHAT_TASKS.get(index) {
                         view.task_status = *status;
@@ -51,6 +56,8 @@ impl Harness {
                         view.llm_connection = Some(LlmConnection::Disconnected);
                     }
                 }
+                #[cfg(not(test))]
+                let _ = (index, demo);
                 view
             })
             .collect();
@@ -94,6 +101,7 @@ impl Harness {
             web_sidebar_dismissed: false,
             archive_swipe: None,
             textures: HashMap::new(),
+            browsers: HashMap::new(),
             terminals: HashMap::new(),
             terminal_drafts: HashMap::new(),
             terminal_settings: None,
@@ -107,6 +115,7 @@ impl Harness {
             selected_chats,
             book,
             store,
+            storage_recovery,
             conversations,
             controls,
             muted: true,
@@ -180,10 +189,55 @@ impl Harness {
                     .duration(std::time::Duration::from_secs(8));
                 ctx.request_repaint();
             }
+            Notice::StorageUnavailable(text) if !text.is_empty() => {
+                let toast = self.toasts.info(text.into_owned());
+                toast.closable(true).duration(None);
+                if self.storage_recovery.is_some() {
+                    toast.action(
+                        i18n::t(self.book.language, Key::StorageResetAction),
+                        STORAGE_RESET_ACTION,
+                    );
+                }
+                ctx.request_repaint();
+            }
             Notice::SavedImage(kind, artifact) => {
                 self.saved_image = Some((kind, artifact));
             }
-            Notice::Text(_) | Notice::Error(_) => {}
+            Notice::Text(_) | Notice::Error(_) | Notice::StorageUnavailable(_) => {}
+        }
+    }
+
+    /// Opens the destructive-reset confirmation from the storage notification.
+    /// Never replaces an unrelated dialog that the user is already editing.
+    pub(crate) fn handle_toast_action(&mut self, action: u32, ctx: &egui::Context) {
+        if action == STORAGE_RESET_ACTION
+            && self.storage_recovery.is_some()
+            && self.controls.dialog.is_none()
+        {
+            self.controls.dialog = Some(session_ui::Dialog::StorageReset);
+            ctx.request_repaint();
+        }
+    }
+
+    /// Deletes invalid session data after explicit confirmation. The app stays
+    /// on its memory-backed seed until restart; keeping it running avoids
+    /// swapping stores while jobs or transcript writes may still be in flight.
+    pub(crate) fn reset_storage(&mut self) {
+        let lang = self.book.language;
+        let Some(mut recovery) = self.storage_recovery.take() else {
+            return;
+        };
+        match recovery.store.reset() {
+            Ok(()) => {
+                self.toasts.dismiss_all_toasts();
+                self.status = i18n::t(lang, Key::StorageResetDone).into();
+            }
+            Err(error) => {
+                self.storage_recovery = Some(recovery);
+                self.status = Notice::Error(
+                    format!("{}: {error}", i18n::t(lang, Key::StorageResetFailed)).into(),
+                );
+            }
         }
     }
 
@@ -212,6 +266,10 @@ impl Harness {
                 Shortcut::ClosePane => {
                     if let Some(id) = self.panes.focused_id() {
                         let _ = self.close_pane_tab(id);
+                        // Closing is handled before the dock draws but no
+                        // pointer event follows the key, so ask for the frame
+                        // that shows the tab gone (browser pages included).
+                        ctx.request_repaint();
                     }
                 }
                 Shortcut::SplitRight => self.open_pick_view(Direction::Right),

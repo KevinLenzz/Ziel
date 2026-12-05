@@ -122,6 +122,9 @@ tabs next to it, focus it, and move other tabs into or out of its leaf.
 - **terminal**: native local PTY or a configured remote gateway. On wasm there
   is no local PTY; a test or remote gateway is still controlled the same way.
 - **files**: real tree on native; browser shows an unavailable notice.
+- **browser**: user-opened from the split picker. The tool reports its tab in
+  the dock, but cannot read its address or webpage, open a URL, or send input
+  to it.
 - **markdown** / **editor**: native workspace files only. The browser has no
   local filesystem, so opening or reading these returns an explicit error.
 - **guide** / **adapter**: Book-backed and available on both targets.

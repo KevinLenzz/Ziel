@@ -1,10 +1,18 @@
 # Third-Party Licenses
 
-The Rust dependency tree for Ziel 0.1.1 is pinned by `Cargo.lock`. This document lists direct dependencies, local vendored patches, bundled fonts and icons, and the license declarations for all transitive dependencies. It is generated from `cargo metadata --locked`; complete copyright notices are in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+The Rust dependency tree for Ziel 0.1.2 is pinned by `Cargo.lock`. This document lists direct dependencies, local vendored patches, bundled fonts and icons, and the license declarations for all transitive dependencies. It is generated from `cargo metadata --locked`; complete copyright notices are in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
 > This file is not legal advice. Before publishing, retain `licenses/`, `assets/*-OFL.txt`, and Cargo dependency source information. If a vendored crate has been modified, keep the upstream license and a description of the changes in its directory.
 
 ## License selection
+
+The optional Linux bundle component `libexec/ziel-servo` links [Servo
+v0.8.0](https://github.com/servo/servo/tree/4e136d8ef31b7c4748fbfac606ca463f3efd7537)
+under the MPL-2.0. Servo is built from the pinned upstream source with the
+workspace addition in `support/servo/workspace.patch`. Its MPL-2.0 license,
+upstream third-party license texts and pinned dependency lockfile accompany
+the helper under `licenses/servo/`. These dependencies are outside Ziel's
+main `Cargo.lock`.
 
 When a dependency offers multiple license options, Ziel relies on the permissive branch (usually MIT or Apache-2.0). LGPL-2.1-or-later and GPL-2.0-only appear only as optional alternatives, and Ziel does not rely on those branches. Expressions using `AND` satisfy every obligation; the exception text for `Apache-2.0 WITH LLVM-exception` is included as well. MPL-2.0 components (`option-ext`, `smartstring`) remain unmodified upstream sources and can be obtained from crates.io at the versions pinned by `Cargo.lock`; their license text is in `licenses/MPL-2.0.txt`.
 

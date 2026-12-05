@@ -1,0 +1,12 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index f19c2948a..845686529 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -1,6 +1,7 @@
+ [workspace]
+ resolver = "2"
+ members = [
++    "support/ziel-servo",
+     "components/media/examples",
+     "components/svg",
+     "components/xpath",

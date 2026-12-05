@@ -1,5 +1,6 @@
-//! Dock layout, pane control, terminal and file-tree views.
+//! Dock layout, pane control, and workspace views.
 
+pub(crate) mod browser;
 pub(crate) mod file_tree;
 pub(crate) mod layout;
 pub(crate) mod layout_ui;

@@ -25,7 +25,7 @@ use crate::{
     prompts::Prompts,
     sessions::{
         Book, ModelProviderSettings, Node, NodeTemplate, REPO_NODE_TEMPLATE_NAME,
-        validate_node_folder,
+        normalize_node_folder, validate_node_folder,
     },
     theme::{CodeTheme, ThemeKind},
     vision::ImageProvider,
@@ -512,7 +512,8 @@ impl Document {
                     .find(|row| row.id == node.id)
                 {
                     existing.title = node.title.trim().to_owned();
-                    existing.folder = node.folder.trim().to_owned();
+                    existing.folder = normalize_node_folder(&node.folder)
+                        .map_err(|error| format!("节点「{}」子文件夹无效：{error}", node.title))?;
                     existing.prompt = node.prompt.trim().to_owned();
                     existing.repo = node.repo;
                 }
@@ -588,7 +589,7 @@ mod tests {
     };
 
     fn configured_book() -> (Book, usize, u64) {
-        let mut book = Book::new(&["one"]);
+        let mut book = Book::demo(&["one"]);
         let mut store = session_store::memory();
         book.model_providers.push(ModelProviderSettings {
             base: "https://example.test/v1".into(),
@@ -758,6 +759,7 @@ mod tests {
             for entry in &mut workspace.nodes {
                 if entry.id == node {
                     entry.prompt = "新的节点提示词".into();
+                    entry.folder = "./crates//core/./".into();
                 }
             }
         }
@@ -768,6 +770,10 @@ mod tests {
         assert_eq!(
             updated.node(1, Some(node)).map(|node| node.prompt.as_str()),
             Some("新的节点提示词")
+        );
+        assert_eq!(
+            updated.node(1, Some(node)).map(|node| node.folder.as_str()),
+            Some("crates/core")
         );
         assert_eq!(updated.sessions[session].node, Some(node));
     }
@@ -810,7 +816,7 @@ mod tests {
     #[cfg_attr(not(target_arch = "wasm32"), test)]
     #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
     fn config_cannot_promote_a_subagent_above_its_parent() {
-        let mut book = Book::new(&["one"]);
+        let mut book = Book::demo(&["one"]);
         let mut store = session_store::memory();
         let child = book
             .delegate(

@@ -84,14 +84,18 @@ use eframe::egui::{
 
 #[cfg(not(target_arch = "wasm32"))]
 const SIZE: [f32; 2] = [1299.0, 869.0];
+#[cfg(test)]
 const QUESTION: &str = "为什么我....";
+#[cfg(test)]
 const ANSWER: &str = "你看到的 Increased Range 和 Freeze 这两个词，不是 GTNH 匠魂弩的强化——它们是另一种东西：Enhanced Ender Pearl（强化末影珍珠）的词缀效果。";
+#[cfg(test)]
 const CHAT_NAMES: [&str; 4] = [
     "Questions About Code",
     "Education",
     "Painting House",
     "如何打开电脑麦克风",
 ];
+#[cfg(test)]
 const DEMO_CHAT_TASKS: [TaskStatus; CHAT_NAMES.len()] = [
     TaskStatus::Completed {
         outcome: Outcome::Success,
@@ -435,6 +439,10 @@ fn chip_name(name: &str) -> String {
 const ARCHIVE_DISTANCE: f32 = 36.;
 const ARCHIVE_EXIT: f32 = 220.;
 
+/// Action id returned by the `egui-notify` toast for destructive storage
+/// recovery. Kept in the crate root so both the toast and its modal agree.
+pub(crate) const STORAGE_RESET_ACTION: u32 = 1;
+
 /// What a right-drag archive gesture removes from the sidebar.
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum ArchiveTarget {
@@ -520,6 +528,9 @@ struct ImageJob {
 enum Notice {
     Text(Cow<'static, str>),
     Error(Cow<'static, str>),
+    /// The store opened, but its metadata was rejected. The toast offers a
+    /// destructive reset only while a recovery handle is still available.
+    StorageUnavailable(Cow<'static, str>),
     SavedImage(ImageKind, image_output::Artifact),
 }
 
@@ -547,6 +558,8 @@ struct Harness {
     web_sidebar_dismissed: bool,
     archive_swipe: Option<ArchiveSwipe>,
     textures: HashMap<&'static str, egui::TextureHandle>,
+    /// Browser state belongs to this dock's tab ids and is never persisted.
+    browsers: HashMap<u64, dock::browser::Session>,
     terminals: HashMap<u64, terminal::Session>,
     /// Per-terminal-tab connection draft. Keeping it here (rather than in the
     /// live session) lets the tab menu reopen with the last URL even after a
@@ -570,6 +583,9 @@ struct Harness {
     selected_chats: Vec<usize>,
     book: Book,
     store: Box<dyn SessionStore>,
+    /// Present only when the on-disk/tab store failed validation. The reset
+    /// action uses this handle to delete the bad session files.
+    storage_recovery: Option<session_ui::StorageRecovery>,
     conversations: Vec<Conversation>,
     controls: SessionControls,
     muted: bool,

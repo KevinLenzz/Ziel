@@ -1,5 +1,67 @@
 use super::super::*;
 
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+fn split_picker_opens_a_browser_tab_via_accesskit() {
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let mut harness = Harness::new(&ctx);
+    let lang = harness.book.language;
+    let textures = load_art(&ctx, false);
+    let art = Art {
+        origin: Pos2::ZERO,
+        scale: 1.,
+        font_scale: 1.,
+        colors: Palette::new(false),
+        textures: &textures,
+    };
+    let bounds = Rect::from_min_size(Pos2::ZERO, Vec2::new(950., 700.));
+    harness.pane_bounds = bounds;
+    harness.controls.dialog = Some(session_ui::Dialog::PickView {
+        direction: Direction::Right,
+    });
+    let mut draw = |events| {
+        let mut output = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(bounds),
+                events,
+                ..Default::default()
+            },
+            |ui| harness.session_dialog(ui, &art),
+        );
+        output.textures_delta.clear();
+        output
+    };
+    draw(vec![]);
+    let output = draw(vec![]);
+    let nodes = output.platform_output.accesskit_update.unwrap().nodes;
+    let (target_node, button) = nodes
+        .iter()
+        .find(|(_, node)| node.label() == Some(i18n::t(lang, Key::ViewBrowser)))
+        .expect("the view picker exposes Browser");
+    assert!(button.supports_action(egui::accesskit::Action::Click));
+    draw(vec![egui::Event::AccessKitActionRequest(
+        egui::accesskit::ActionRequest {
+            action: egui::accesskit::Action::Click,
+            target_tree: egui::accesskit::TreeId::ROOT,
+            target_node: *target_node,
+            data: None,
+        },
+    )]);
+    let tab = harness.panes.focused_id().unwrap();
+    assert_eq!(harness.panes.content_of(tab), Some(PaneContent::Browser));
+    let report = harness.run_pane_action(pane_control::Action::List).unwrap();
+    assert!(report.contains(&format!("id={tab} view=browser")));
+    assert!(
+        harness
+            .run_pane_action(pane_control::Action::Read {
+                pane: Some(tab),
+                max_chars: 1000,
+            })
+            .is_err()
+    );
+}
+
 /// The terminal content menu must consume the secondary click before
 /// egui_xterm sees it, stay open across frames (a one-frame popup cannot be
 /// clicked), and hand off to the per-pane connection dialog.

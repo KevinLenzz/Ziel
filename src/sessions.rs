@@ -350,7 +350,8 @@ impl Deletion {
 /// Validates the node folder as a strictly relative path. Backslashes are
 /// rejected so Linux, Web and a future Windows build agree on one separator;
 /// the check is string-based because wasm's `Path::is_absolute` is always
-/// false and must not accept `/repo` as a scoped folder.
+/// false and must not accept `/repo` as a scoped folder. `.` and forms such as
+/// `./`, `./repo` and `repo/./` are legal; the root of the workspace is `.`.
 pub(super) fn validate_node_folder(folder: &str) -> Result<(), NodeError> {
     let folder = folder.trim();
     if folder.is_empty() {
@@ -368,6 +369,24 @@ pub(super) fn validate_node_folder(folder: &str) -> Result<(), NodeError> {
         return Err(NodeError::FolderEscapes);
     }
     Ok(())
+}
+
+/// Canonical form of a legal node folder. Empty and `.` components are removed
+/// so `.`, `./`, `./repo` and `repo/./` all resolve to a stable path; an empty
+/// result means the workspace root and is stored as `.`. This keeps worktree,
+/// file and context code from having to special-case cosmetic forms.
+pub(super) fn normalize_node_folder(folder: &str) -> Result<String, NodeError> {
+    validate_node_folder(folder)?;
+    let parts: Vec<&str> = folder
+        .trim()
+        .split('/')
+        .filter(|part| !part.is_empty() && *part != ".")
+        .collect();
+    Ok(if parts.is_empty() {
+        ".".into()
+    } else {
+        parts.join("/")
+    })
 }
 
 /// The migrated Repo Node must not collide with a node the user may have added

@@ -94,8 +94,10 @@ impl Harness {
                 ArchiveDeleteTarget::Session(_) => i18n::t(lang, Key::ArchiveDeleteSessionTitle),
             },
             Dialog::Manage => i18n::t(lang, Key::Manage),
+            Dialog::StorageReset => i18n::t(lang, Key::StorageResetTitle),
             Dialog::PickView { .. } => i18n::t(lang, Key::PickView),
         };
+        let storage_reset = matches!(dialog, Dialog::StorageReset);
         let output = egui::Modal::new(ui.scope_id().with(header)).show(ui.ctx(), |ui| {
             roomy_style(ui.style_mut(), art.scale);
             ui.heading(header);
@@ -182,6 +184,20 @@ impl Harness {
                     self.delete_archived_dialog(ui, *target, lang)
                 }
                 Dialog::Manage => self.session_manage(ui, art.scale).then_some(DialogAction::Cancel),
+                Dialog::StorageReset => {
+                    ui.label(i18n::t(lang, Key::StorageResetWarning));
+                    ui.add_space(6.);
+                    let mut choice = None;
+                    ui.horizontal(|ui| {
+                        if ui.button(i18n::t(lang, Key::StorageResetNo)).clicked() {
+                            choice = Some(DialogAction::Cancel);
+                        }
+                        if ui.button(i18n::t(lang, Key::StorageResetYes)).clicked() {
+                            choice = Some(DialogAction::DeleteStorage);
+                        }
+                    });
+                    choice
+                }
                 Dialog::PickView { direction } => {
                     let side = match direction {
                         crate::panes::Direction::Left => i18n::t(lang, Key::SplitLeft),
@@ -199,6 +215,7 @@ impl Harness {
                         (Key::ViewTerminal, crate::panes::PaneContent::Terminal),
                         (Key::ViewFiles, crate::panes::PaneContent::Files),
                         (Key::ViewUsage, crate::panes::PaneContent::Usage),
+                        (Key::ViewBrowser, crate::panes::PaneContent::Browser),
                     ];
                     if self.book.is_repo_session(self.selected) {
                         views.insert(0, (Key::ViewDiff, crate::panes::PaneContent::Diff));
@@ -211,7 +228,7 @@ impl Harness {
                     chosen
                 }
             };
-            if ui.button(i18n::t(lang, Key::Cancel)).clicked() {
+            if !storage_reset && ui.button(i18n::t(lang, Key::Cancel)).clicked() {
                 Some(DialogAction::Cancel)
             } else {
                 action
@@ -245,8 +262,13 @@ impl Harness {
                     Dialog::Merge { session } => self.merge_worktree(session, ui.ctx()),
                     Dialog::DeleteArchived { target } => self.delete_archived(target),
                     Dialog::Manage => {}
+                    Dialog::StorageReset => {}
                     Dialog::PickView { .. } => {}
                 }
+            }
+            Some(DialogAction::DeleteStorage) => {
+                self.reset_storage();
+                ui.ctx().request_repaint();
             }
             Some(DialogAction::Pick(content)) => {
                 if let Dialog::PickView { direction } = dialog

@@ -6,6 +6,7 @@ Ziel 直接使用以下开源项目（同一项目提供多种许可时，Ziel �
 - **MIT**：[cfb](https://github.com/mdsteele/rust-cfb)、[egui-notify](https://github.com/ItsEthra/egui-notify)、[egui_dock](https://github.com/anhosh/egui_dock)、[egui_ltreeview](https://github.com/LennysLounge/egui_ltreeview)、[mermaid-svg](https://github.com/xmiksay/mermaid)、[pdf-extract](https://github.com/jrmuizel/pdf-extract)、[pulldown-cmark](https://github.com/raphlinus/pulldown-cmark)、[pulldown-latex](https://github.com/Carlosted/pulldown-latex)、[rfd](https://github.com/PolyMeilex/rfd)、[zip](https://github.com/zip-rs/zip2)
 - **Apache-2.0 OR MIT**：[futures-lite](https://github.com/smol-rs/futures-lite)、[hayro](https://github.com/LaurenzV/hayro)、[resvg](https://github.com/linebender/resvg)
 - **BSD-3-Clause**：[tiny-skia](https://github.com/linebender/tiny-skia)
+- **MPL-2.0**：[Servo](https://github.com/servo/servo) v0.8.0 在独立程序中渲染 Linux 浏览器 pane；上游许可和依赖声明随 Linux 包放在 `licenses/servo/` 下。
 - **MIT AND ISC**：[lucide-static-svg](https://github.com/scottcg/lucide-svg-static)
 - **Unlicense/MIT**：[walkdir](https://github.com/BurntSushi/walkdir)
 - **字体**：[STIX Two Math](https://github.com/stipub/stixfonts)（SIL OFL 1.1，`assets/fonts/STIX-Two-OFL.txt`）、[Tektur](https://github.com/hyvyys/Tektur)（SIL OFL 1.1，`assets/Tektur-OFL.txt`）

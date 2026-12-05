@@ -17,27 +17,42 @@ jobs:
   linux:
     name: Linux binary
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-unknown-linux-gnu
+          components: rustfmt
       - name: Install native build dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
-            libx11-dev libxi-dev libgl1-mesa-dev libegl1-mesa-dev pkg-config
+            libx11-dev libx11-xcb-dev libxi-dev libgl1-mesa-dev libegl1-mesa-dev \
+            libgl1-mesa-dri libfontconfig1-dev libfreetype6-dev zlib1g-dev \
+            clang libclang-dev llvm-dev cmake pkg-config xvfb xauth
       - uses: Swatinem/rust-cache@v2
         with:
           key: release-linux
       - run: cargo build --locked --release --target x86_64-unknown-linux-gnu
-      - name: Package binary and notices
+      - name: Build and test the bundled Servo renderer
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/servo-target
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          name="ziel-${version}-x86_64-unknown-linux-gnu"
+          rustfmt --edition 2024 --config skip_children=true --check support/servo/main.rs
+          bash scripts/build-servo.sh tmp/servo-v0.8.0 "release/${name}"
+          xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 python3 scripts/test-servo.py \
+            "release/${name}/libexec/ziel-servo"
+          rm -rf "$CARGO_TARGET_DIR" tmp/servo-v0.8.0
+      - name: Package binary, renderer and notices
         run: |
           version="${GITHUB_REF_NAME#v}"
           name="ziel-${version}-x86_64-unknown-linux-gnu"
           mkdir -p "release/${name}/licenses"
+          test -x "release/${name}/libexec/ziel-servo"
           install -m 755 "target/x86_64-unknown-linux-gnu/release/Ziel" "release/${name}/Ziel"
           cp README.md README.zh-CN.md SECURITY.md CHANGELOG.md \
             LICENSE THIRD_PARTY_LICENSES.md THIRD_PARTY_NOTICES.md \

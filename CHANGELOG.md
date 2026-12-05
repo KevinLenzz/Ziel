@@ -7,6 +7,49 @@ the alpha stage; APIs, storage formats, and UI behavior may change before 1.0.
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-06
+
+A feature release that adds an embedded Linux browser and safer first-run
+storage behavior.
+
+### Added
+
+- The split picker includes a **Browser** view. Linux release bundles ship a
+  fixed Servo 0.8.0 helper in `libexec/ziel-servo` and render HTTP(S) pages
+  directly in the pane, with an address bar, Back, Forward, Reload, mouse
+  clicks and wheel scrolling, and keyboard/text input. Each tab uses its own
+  renderer process and temporary page storage; closing the tab, switching
+  sessions, or exiting Ziel terminates and reaps it. The layout stores only the
+  tab, never its URL or history.
+- The Web build opens Browser addresses in a new browser tab with
+  `noopener,noreferrer`.
+- The storage-unavailable notification now offers a `Delete data` action. It
+  opens a warning dialog with `No` and `Yes`; confirming permanently removes the
+  invalid session metadata and transcripts before the next launch.
+
+### Changed
+
+- Fresh profiles contain only the `Chat` container and one empty session. Demo
+  chats and the sample named workspace are no longer seeded into release builds.
+- Node folders accept `.` and legal relative forms such as `./`, `./repo`, and
+  `repo/./`; values are normalized to a stable path before saving.
+
+### Fixed
+
+- A book with only the `Chat` workspace now loads. Deleting the last named
+  workspace no longer makes every following launch fall back to memory.
+- Closing the focused pane with Ctrl+W immediately repaints the dock instead of
+  leaving the removed tab visible until the next input event.
+
+### Security
+
+- The embedded browser accepts only credential-free HTTP(S) navigation; it
+  denies page-initiated `file:`, `javascript:`, `data:`, and other unsupported
+  schemes, site permissions, pop-ups, and file uploads. Its helper gets a
+  cleared environment, does not expose DevTools or WebDriver, uses temporary
+  storage, and is never available to model tools, Rhai, or attachment parsing.
+  The helper is not an OS sandbox and requires X11 or XWayland.
+
 ## [0.1.1] - 2026-12-05
 
 A patch release focused on terminal control and Web distribution.
