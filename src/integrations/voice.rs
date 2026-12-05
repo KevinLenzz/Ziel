@@ -29,9 +29,9 @@ pub(crate) const MAX_RECORDING: Duration = Duration::from_secs(120);
 const SAMPLE_RATE: u32 = 16_000;
 const CHANNELS: u16 = 1;
 
-pub(crate) const OPENAI_WHISPER: &str = include_str!("../assets/scripts/openai_whisper.rhai");
-pub(crate) const DEEPGRAM_LISTEN: &str = include_str!("../assets/scripts/deepgram_listen.rhai");
-pub(crate) const VOICE_GUIDE: &str = include_str!("../assets/scripts/voice-adapters-guide.md");
+pub(crate) const OPENAI_WHISPER: &str = include_str!("../../assets/scripts/openai_whisper.rhai");
+pub(crate) const DEEPGRAM_LISTEN: &str = include_str!("../../assets/scripts/deepgram_listen.rhai");
+pub(crate) const VOICE_GUIDE: &str = include_str!("../../assets/scripts/voice-adapters-guide.md");
 
 /// One configured speech-to-text provider. The script is stored verbatim in the
 /// book so edits survive restarts and the same adapter opens in the editor.

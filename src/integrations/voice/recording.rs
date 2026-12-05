@@ -56,14 +56,14 @@ mod platform {
 
     const MAX_PCM_BYTES: usize = SAMPLE_RATE as usize * CHANNELS as usize * 2 * 120;
 
-    pub(super) struct Recorder {
+    pub(crate) struct Recorder {
         child: Option<Child>,
         buffer: Arc<Mutex<Vec<u8>>>,
         reader: Option<JoinHandle<()>>,
         _tool: &'static str,
     }
 
-    pub(super) fn start(ctx: egui::Context, ready: mpsc::Sender<Result<(), String>>) -> Recorder {
+    pub(crate) fn start(ctx: egui::Context, ready: mpsc::Sender<Result<(), String>>) -> Recorder {
         match spawn_tool() {
             Ok((child, tool, stdout)) => {
                 let buffer = Arc::new(Mutex::new(Vec::new()));
@@ -167,7 +167,7 @@ mod platform {
         Err("未找到录音工具（需要 parec、arecord 或 pw-record）".into())
     }
 
-    pub(super) fn stop(
+    pub(crate) fn stop(
         mut recorder: Recorder,
         _started_ms: i64,
         ctx: egui::Context,
@@ -234,12 +234,12 @@ mod platform {
         error: Rc<RefCell<Option<String>>>,
     }
 
-    pub(super) struct Recorder {
+    pub(crate) struct Recorder {
         state: Option<Rc<RefCell<State>>>,
         cancelled: Rc<Cell<bool>>,
     }
 
-    pub(super) fn start(ctx: egui::Context, ready: mpsc::Sender<Result<(), String>>) -> Recorder {
+    pub(crate) fn start(ctx: egui::Context, ready: mpsc::Sender<Result<(), String>>) -> Recorder {
         let state = Rc::new(RefCell::new(State::default()));
         let cancelled = Rc::new(Cell::new(false));
         let shared = Rc::clone(&state);
@@ -315,7 +315,7 @@ mod platform {
         Ok(())
     }
 
-    pub(super) fn stop(
+    pub(crate) fn stop(
         mut recorder: Recorder,
         started_ms: i64,
         ctx: egui::Context,

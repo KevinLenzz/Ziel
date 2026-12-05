@@ -26,8 +26,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::attachments::Attachment;
 
-pub(crate) const CUSTOM_DOC_PARSER: &str = include_str!("../assets/scripts/custom_doc_parser.rhai");
-pub(crate) const ADAPTER_GUIDE: &str = include_str!("../assets/scripts/doc-adapters-guide.md");
+pub(crate) const CUSTOM_DOC_PARSER: &str =
+    include_str!("../../assets/scripts/custom_doc_parser.rhai");
+pub(crate) const ADAPTER_GUIDE: &str = include_str!("../../assets/scripts/doc-adapters-guide.md");
 pub(crate) const MAX_EXTRACTED_BYTES: usize = 512 * 1024;
 /// A scanned PDF can have hundreds of pages. Cap the vision work per file;
 /// the runtime reports the truncation in a notice.

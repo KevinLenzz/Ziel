@@ -183,7 +183,7 @@ pub(crate) fn check_configuration(provider: &VoiceProvider) -> Result<(), Transc
 
 /// HTTP status is shared across transports. Only a successful response enters
 /// the Rhai parser, which can still signal provider-specific business errors.
-pub(super) fn finish_transcription(
+pub(crate) fn finish_transcription(
     provider: &VoiceProvider,
     clip: &AudioClip,
     language: &str,

@@ -458,7 +458,7 @@ mod platform {
 
     use super::*;
 
-    pub(super) fn pick(ctx: egui::Context, title: &'static str) -> mpsc::Receiver<PickOutcome> {
+    pub(crate) fn pick(ctx: egui::Context, title: &'static str) -> mpsc::Receiver<PickOutcome> {
         let (sender, receiver) = mpsc::channel();
         let spawned = std::thread::Builder::new()
             .name("ziel-attachments".into())
@@ -603,7 +603,7 @@ mod platform {
         receiver: oneshot::Receiver<Result<Option<FileList>, AttachmentError>>,
     }
 
-    pub(super) fn pick(ctx: egui::Context, _title: &'static str) -> mpsc::Receiver<PickOutcome> {
+    pub(crate) fn pick(ctx: egui::Context, _title: &'static str) -> mpsc::Receiver<PickOutcome> {
         let (sender, receiver) = mpsc::channel();
         match request_files() {
             Ok(selection) => {

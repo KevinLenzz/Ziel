@@ -1,12 +1,10 @@
 mod a11y;
 #[cfg(target_arch = "wasm32")]
 mod a11y_web;
-mod adapter;
 mod agent_runtime;
 mod ai_config;
 mod app;
 
-pub(crate) use adapter::{editor as adapter_editor, ui as adapter_ui};
 pub(crate) use app::files::{
     expose_file_tree_rows, is_markdown, read_markdown, set_all_open, show_file_tree,
 };
@@ -22,24 +20,26 @@ pub(crate) use app::rows::{
 pub(crate) use app::window::resize_window;
 pub(crate) use app::window::{paint_edge_gradient, paint_focus_glow};
 pub(crate) use config::{doc as config_doc, file as config_file, ui as config_ui};
+pub(crate) use integrations::adapter::{editor as adapter_editor, ui as adapter_ui};
+pub(crate) use integrations::{
+    adapter, attachment_flow, attachments, documents, vision, voice, websearch,
+};
 pub(crate) use provider::{files as provider_files, transport as provider_transport};
 pub(crate) use sessions::{
     jobs as session_jobs, message_queue, prompts, reasoning, reply_meta, status as session_status,
     store as session_store, worktree as session_worktree,
 };
-mod attachment_flow;
-mod attachments;
 mod clipboard;
 mod code_block;
 mod config;
 mod conversation;
 mod desktop;
-mod documents;
 mod editor;
 mod file_tree;
 mod i18n;
 mod icons;
 mod image_output;
+mod integrations;
 mod keymap;
 mod layout;
 mod layout_ui;
@@ -61,11 +61,8 @@ mod skills;
 mod terminal;
 mod text_overlay;
 mod theme;
-mod vision;
-mod voice;
 #[cfg(target_arch = "wasm32")]
 mod web;
-mod websearch;
 mod widgets;
 #[cfg(not(target_arch = "wasm32"))]
 mod window_controls;

@@ -13,8 +13,9 @@
 use rhai::{Dynamic, Map, Scope};
 use serde::{Deserialize, Serialize};
 
-pub(crate) const OPENAI_VISION: &str = include_str!("../assets/scripts/openai_vision.rhai");
-pub(crate) const ADAPTER_GUIDE: &str = include_str!("../assets/scripts/vision-adapters-guide.md");
+pub(crate) const OPENAI_VISION: &str = include_str!("../../assets/scripts/openai_vision.rhai");
+pub(crate) const ADAPTER_GUIDE: &str =
+    include_str!("../../assets/scripts/vision-adapters-guide.md");
 pub(crate) const MAX_TRANSCRIPT_BYTES: usize = 32 * 1024;
 
 /// Image formats every image-taking provider accepts. HEIC/HEIF are included

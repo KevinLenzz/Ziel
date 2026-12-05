@@ -22,13 +22,13 @@ use serde::{Deserialize, Serialize};
 
 pub(crate) const DEFAULT_SEARCH_COUNT: usize = 5;
 
-pub(crate) const TAVILY_SEARCH: &str = include_str!("../assets/scripts/tavily_search.rhai");
-pub(crate) const SERPER_SEARCH: &str = include_str!("../assets/scripts/serper_search.rhai");
+pub(crate) const TAVILY_SEARCH: &str = include_str!("../../assets/scripts/tavily_search.rhai");
+pub(crate) const SERPER_SEARCH: &str = include_str!("../../assets/scripts/serper_search.rhai");
 pub(crate) const DUCKDUCKGO_INSTANT: &str =
-    include_str!("../assets/scripts/duckduckgo_instant.rhai");
-pub(crate) const TAVILY_EXTRACT: &str = include_str!("../assets/scripts/tavily_extract.rhai");
-pub(crate) const FETCH_TEXT: &str = include_str!("../assets/scripts/fetch_text.rhai");
-pub(crate) const ADAPTER_GUIDE: &str = include_str!("../assets/scripts/adapters-guide.md");
+    include_str!("../../assets/scripts/duckduckgo_instant.rhai");
+pub(crate) const TAVILY_EXTRACT: &str = include_str!("../../assets/scripts/tavily_extract.rhai");
+pub(crate) const FETCH_TEXT: &str = include_str!("../../assets/scripts/fetch_text.rhai");
+pub(crate) const ADAPTER_GUIDE: &str = include_str!("../../assets/scripts/adapters-guide.md");
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) enum WebKind {
