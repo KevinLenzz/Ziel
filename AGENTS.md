@@ -33,6 +33,7 @@
 ## 提交与推送
 
 - 每次 push 前必须先检查 CI（`cargo fmt --check`、双目标 Clippy/build、原生测试、wasm 浏览器测试、`cargo deny` 许可证检查），把用户可见的变化写入 `CHANGELOG.md`，并同步 README/docs 与相关许可证文档；确认工作区只包含预期改动后先 commit，再 push。CI 未通过或仍有未验证、未提交改动时不得 push。
+- `CHANGELOG.md` 是从 0.1.0 起所有发布历史的唯一权威记录：顶部固定保留 `## [Unreleased]`，开发中的用户可见变化先按 Added/Changed/Fixed/Security 记入该节；发布时将它改名为 `## [x.y.z] - YYYY-MM-DD`，同步版本号后提交并打 tag。旧版本章节永久保留，不得删除或改写。GitHub Release 正文由 `scripts/extract_changelog.py` 按 tag 抽取对应章节，缺失章节会令发布失败。
 
 ## 双目标兼容与验证
 
