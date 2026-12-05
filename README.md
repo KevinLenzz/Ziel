@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/ziel-banner-animated.svg" alt="text-to-cad" width="800">
+<img src="docs/assets/ziel-banner-animated.svg" alt="ziel" width="800">
 
 </div>
 
@@ -8,7 +8,11 @@
 
 **Ziel is a local-first AI chat and coding workspace for Linux and the browser, built with egui.**
 
-![Ziel main window](assets/screenshot.png)
+**Supports LaTeX and Markdown rendering**
+![Ziel main window](docs/assets/screenshot1.png)
+
+**Supports creating panes via conversation**
+![Ziel Supports creating panes via conversation](docs/assets/screenshot2-en.png)
 
 Ziel is one egui application with two entry points: a native Linux window through `eframe::run_native` and a Web canvas through `eframe::WebRunner`. The native build needs no browser or server; the Web build has no direct local filesystem, shell, Git, or process access, and attachments use the browser file picker.
 

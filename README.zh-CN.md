@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/ziel-banner-animated.svg" alt="text-to-cad" width="800">
+<img src="docs/assets/ziel-banner-animated.svg" alt="ziel" width="800">
 
 </div>
 
@@ -8,7 +8,11 @@
 
 **Ziel 是一款本地优先的 AI 对话与编码工作区，面向 Linux 与浏览器，使用 egui 构建。**
 
-![Ziel 主界面](assets/screenshot.png)
+**支持latex和markdown渲染**
+![Ziel 主界面](docs/assets/screenshot1.png)
+
+**支持通过对话创建面板**
+![Ziel 通过对话创建面板](docs/assets/screenshot2-zh.png)
 
 Ziel 是同一个 egui 应用的两个入口：Linux 通过 `eframe::run_native` 启动原生窗口，浏览器通过 `eframe::WebRunner` 绘制到 Web Canvas。原生版不依赖浏览器或服务器；Web 版没有直接的本机文件系统、shell、Git 或进程访问，附件通过浏览器文件选择器读取。
 

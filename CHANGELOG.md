@@ -14,8 +14,12 @@ unattended or safety-critical use.
 
 - One egui application with two entry points: a native Linux window through
   `eframe::run_native` and a Web canvas through `eframe::WebRunner`.
-- Chat sessions plus named workspaces, hierarchy nodes, node prompts, workspace
-  rules and indexes, per-workspace memory, User memory, and transcript history.
+- Rust 1.97.1 MSRV (set by `rig 0.47.1`) with a pinned stable
+  `rust-toolchain.toml` and edition 2024; no nightly is required.
+- Chat sessions plus named workspaces, hierarchy nodes and templates, node
+  prompts, workspace rules and indexes, archive/restore with cascading deletion,
+  delegation and peer messaging, per-workspace memory, User memory, and
+  transcript history.
 - OpenAI-compatible provider discovery (`/models`) with per-endpoint model
   caches, per-session model/thinking/permission settings, optional review
   models, and a clearly labeled local demo when no provider is configured.
@@ -40,19 +44,25 @@ unattended or safety-critical use.
   build requests and parse responses.
 - Markdown rendering and editing, LaTeX/STIX math typesetting, Mermaid diagrams, code-block
   highlighting, local completion, line-numbered editors, and a file tree.
+- Shareable Q&A images and window screenshots, saved as private temporary files on
+  native and as browser downloads on Web.
 - Six themes (Default light/dark and Catppuccin Latte/Frappé/Macchiato/Mocha),
   configurable UI font size, Chinese/English dictionaries, and initial-language
   detection from the platform locale.
 - Editable hierarchical TOML configuration with hot reload, an in-app AI config
-  assistant, configurable keybindings, and 0600 atomic writes on native.
+  assistant, configurable keybindings, 0600 atomic writes on native, and
+  current-tab `sessionStorage` on Web.
+- Editable built-in prompts under `[prompts]`, node templates, and `/config`
+  prefill for the configuration assistant.
 - AccessKit/AT-SPI semantics on native and a hidden ARIA mirror on Web, plus
-  keyboard shortcuts for navigation, panes, and the composer.
+  keyboard shortcuts, clipboard copy/cut/paste menus, notifications, and a
+  resizable sidebar.
 - CI for formatting, dual-target Clippy/build, native tests, wasm browser tests,
   and cargo-deny license checks; a tagged release workflow produces Linux
   tarballs and Web bundles with SHA256 checksums.
-- Concise bilingual READMEs with detailed feature, platform, development, and
-  third-party docs under `docs/`, plus issue/PR templates, `SECURITY.md`, and
-  `CHANGELOG.md`.
+- Concise bilingual READMEs with an animated SVG banner and native/Web
+  screenshots, detailed feature, platform, development, and third-party docs
+  under `docs/`, plus issue/PR templates, `SECURITY.md`, and `CHANGELOG.md`.
 
 ### Security
 
