@@ -4,6 +4,7 @@ pub(crate) mod a11y;
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod a11y_web;
 pub(crate) mod clipboard;
+pub(crate) mod i18n;
 pub(crate) mod icons;
 pub(crate) mod image_output;
 pub(crate) mod keymap;

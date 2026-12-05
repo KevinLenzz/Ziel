@@ -50,7 +50,7 @@ mod settings;
 mod tests;
 mod workspace;
 
-pub(super) fn restore(
+pub(crate) fn restore(
     storage: Result<Box<dyn SessionStore>, String>,
     config_io: ConfigIo,
 ) -> (Book, Box<dyn SessionStore>, Notice, bool, ConfigState) {
@@ -167,13 +167,13 @@ enum Tab {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum ArchiveDeleteTarget {
+pub(crate) enum ArchiveDeleteTarget {
     Workspace(usize),
     Node { workspace: usize, node: u64 },
     Session(usize),
 }
 
-pub(super) enum Dialog {
+pub(crate) enum Dialog {
     NewSession {
         workspace: usize,
         /// Owning node inside `workspace`; `None` creates a direct workspace
@@ -209,7 +209,7 @@ pub(crate) enum DialogAction {
 
 /// Draft for the New Node dialog. The template editor is kept in the same draft
 /// so adding or deleting a preset never closes the modal or loses typed fields.
-pub(super) struct NodeDraft {
+pub(crate) struct NodeDraft {
     pub workspace: usize,
     pub title: String,
     pub folder: String,
@@ -238,27 +238,27 @@ impl NodeDraft {
 }
 
 #[derive(Default)]
-pub(super) struct Pending {
-    pub(super) question: String,
+pub(crate) struct Pending {
+    pub(crate) question: String,
     /// Absolute reply index on the job's thread, independent of paging and focus.
     regenerates: Option<usize>,
     /// Names copied from the draft at send time so the pending bubble shows the
     /// same attachment line that will be written to the transcript.
-    pub(super) attachments: Vec<String>,
+    pub(crate) attachments: Vec<String>,
     /// Full contents kept for the duration of the request so a provider failure
     /// or a stop can put the files back into the composer without re-reading.
-    pub(super) files: Vec<Attachment>,
+    pub(crate) files: Vec<Attachment>,
     /// Web results reported by the search tool just before the terminal event.
-    pub(super) sources: Vec<SourceRef>,
+    pub(crate) sources: Vec<SourceRef>,
     /// Fallback/parsing notices collected while the reply streams. Persisted
     /// next to the finished answer.
-    pub(super) notices: Vec<ReplyNotice>,
-    pub(super) progress: String,
+    pub(crate) notices: Vec<ReplyNotice>,
+    pub(crate) progress: String,
     reasoning: Option<crate::reasoning::Update>,
 }
 
 impl Pending {
-    pub(super) fn view(&self) -> crate::conversation::PendingView<'_> {
+    pub(crate) fn view(&self) -> crate::conversation::PendingView<'_> {
         crate::conversation::PendingView {
             regenerates: self.regenerates,
             question: &self.question,
@@ -310,23 +310,23 @@ pub(crate) enum GitResult {
     Merged,
 }
 
-pub(super) type WebTestOutcome = Result<Vec<crate::websearch::WebResult>, String>;
-pub(super) type WebTestReceiver = mpsc::Receiver<WebTestOutcome>;
-pub(super) type VoiceTestOutcome = Result<String, voice::TranscriptionError>;
-pub(super) type VoiceTestReceiver = mpsc::Receiver<VoiceTestOutcome>;
+pub(crate) type WebTestOutcome = Result<Vec<crate::websearch::WebResult>, String>;
+pub(crate) type WebTestReceiver = mpsc::Receiver<WebTestOutcome>;
+pub(crate) type VoiceTestOutcome = Result<String, voice::TranscriptionError>;
+pub(crate) type VoiceTestReceiver = mpsc::Receiver<VoiceTestOutcome>;
 
-pub(super) struct SessionControls {
+pub(crate) struct SessionControls {
     pub show_more: bool,
     tab: Tab,
-    pub(super) dialog: Option<Dialog>,
+    pub(crate) dialog: Option<Dialog>,
 
-    pub(super) jobs: Jobs,
-    pub(super) pending: HashMap<u64, Pending>,
+    pub(crate) jobs: Jobs,
+    pub(crate) pending: HashMap<u64, Pending>,
     /// Unsent outboxes, scoped to branches and never written to SessionStore.
-    pub(super) queues: HashMap<u64, Queue>,
+    pub(crate) queues: HashMap<u64, Queue>,
     /// Editable TOML configuration mirror. Its editor buffer is independent of
     /// the last applied document so external hot reload cannot discard drafts.
-    pub(super) config: ConfigState,
+    pub(crate) config: ConfigState,
     drafts: HashMap<u64, String>,
     parked: HashMap<u64, Conversation>,
     catalog: Vec<ModelDescriptor>,
@@ -341,36 +341,36 @@ pub(super) struct SessionControls {
     peer_message: String,
     memory_pages: HashMap<usize, usize>,
     code_theme_dirty: bool,
-    pub(super) workspace_context: HashMap<PathBuf, WorkspaceContext>,
+    pub(crate) workspace_context: HashMap<PathBuf, WorkspaceContext>,
     /// Full directory tree for the Files view, scanned once per workspace
     /// root. Kept separate from `workspace_context`, which is a bounded AI
     /// prompt preview and must not drive the visible tree.
-    pub(super) file_trees: HashMap<PathBuf, Result<crate::file_tree::FileNode, String>>,
+    pub(crate) file_trees: HashMap<PathBuf, Result<crate::file_tree::FileNode, String>>,
     /// Openness of every folder in the Files view, keyed by `(root thread id,
     /// pane tab id)`. Each Files tab (in any view, in any pane) has its own
     /// state; keeping it here instead of egui's persisted widget state lets the
     /// 「全部展开」/「全部折叠」 buttons and the default-expansion setting drive it.
-    pub(super) file_tree_states: HashMap<(u64, u64), egui_ltreeview::TreeViewState<String>>,
+    pub(crate) file_tree_states: HashMap<(u64, u64), egui_ltreeview::TreeViewState<String>>,
     /// One in-flight web-provider test call. Polled by the settings page; the
     /// provider id keys the result shown under its row.
-    pub(super) web_test: Option<(u64, WebTestReceiver)>,
+    pub(crate) web_test: Option<(u64, WebTestReceiver)>,
     /// Last finished test outcome, shown under the matching provider row.
-    pub(super) web_test_result: Option<(u64, WebTestOutcome)>,
+    pub(crate) web_test_result: Option<(u64, WebTestOutcome)>,
     /// Target page for fetch-provider tests. The provider endpoint is the API
     /// address (for example `api.tavily.com/extract`), never the page to
     /// extract, so tests need a separate URL. Only a probe: live calls still
     /// receive their real target through `ctx.url`.
-    pub(super) web_test_url: String,
+    pub(crate) web_test_url: String,
     /// One in-flight speech-provider test. The sample is a short silent WAV, so
     /// it verifies transport/auth without opening the microphone.
-    pub(super) voice_test: Option<(u64, VoiceTestReceiver)>,
-    pub(super) voice_test_result: Option<(u64, VoiceTestOutcome)>,
+    pub(crate) voice_test: Option<(u64, VoiceTestReceiver)>,
+    pub(crate) voice_test_result: Option<(u64, VoiceTestOutcome)>,
     /// Files waiting for the next send, keyed by thread so switching sessions
     /// preserves each composer's attachments. Contents stay in memory only.
-    pub(super) attachments: HashMap<u64, Vec<Attachment>>,
+    pub(crate) attachments: HashMap<u64, Vec<Attachment>>,
     /// One in-flight platform picker. The id is the thread active when the
     /// picker opened, not whichever session is selected when it finishes.
-    pub(super) attach_pick: Option<(u64, mpsc::Receiver<attachments::PickOutcome>)>,
+    pub(crate) attach_pick: Option<(u64, mpsc::Receiver<attachments::PickOutcome>)>,
     #[cfg(not(target_arch = "wasm32"))]
     folder_pick: Option<mpsc::Receiver<Option<PathBuf>>>,
     #[cfg(not(target_arch = "wasm32"))]
@@ -492,7 +492,7 @@ fn theme_card(
 
 impl SessionControls {
     /// Restore known model IDs without making any requests on launch/reload.
-    pub(super) fn for_book(book: &Book) -> Self {
+    pub(crate) fn for_book(book: &Book) -> Self {
         Self {
             catalog: book.configured_models(),
             ..Self::default()
@@ -500,7 +500,7 @@ impl SessionControls {
     }
 
     /// Switches “More” straight to the shortcut editor, used by F1 and the Help action.
-    pub(super) fn open_shortcuts(&mut self) {
+    pub(crate) fn open_shortcuts(&mut self) {
         self.show_more = true;
         self.tab = Tab::Shortcuts;
     }

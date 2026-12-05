@@ -11,6 +11,7 @@ pub(crate) mod header;
 pub(crate) mod menus;
 mod panes;
 pub(crate) mod rows;
+pub(crate) mod session_ui;
 mod sidebar;
 mod state;
 mod view;

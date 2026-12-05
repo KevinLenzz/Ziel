@@ -13,6 +13,7 @@ pub(crate) use app::rows::{
     archive_drag_start, archive_row_painter, archive_slots, node_row, sidebar_header,
     workspace_session_row,
 };
+pub(crate) use app::session_ui;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use app::window::resize_window;
 pub(crate) use app::window::{paint_edge_gradient, paint_focus_glow};
@@ -36,19 +37,17 @@ pub(crate) use ui::a11y_web;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use ui::window_controls;
 pub(crate) use ui::{
-    a11y, clipboard, icons, image_output, keymap, marker_rail, queue_ui, sidebar_motion,
+    a11y, clipboard, i18n, icons, image_output, keymap, marker_rail, queue_ui, sidebar_motion,
     text_overlay, theme, widgets,
 };
 pub(crate) use workspace::{context as workspace_context, tools as workspace_tools};
 mod chat;
 mod config;
 mod dock;
-mod i18n;
 mod integrations;
 mod provider;
 mod render;
 
-mod session_ui;
 mod sessions;
 mod ui;
 mod workspace;

@@ -1,6 +1,6 @@
 use super::Key;
 
-pub(super) fn t(key: Key) -> &'static str {
+pub(crate) fn t(key: Key) -> &'static str {
     use Key::*;
     match key {
         More => "更多",
