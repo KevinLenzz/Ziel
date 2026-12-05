@@ -1,0 +1,129 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_PROFILE_RELEASE_LTO: thin
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "1"
+  CARGO_PROFILE_RELEASE_STRIP: debuginfo
+
+jobs:
+  linux:
+    name: Linux binary
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-gnu
+      - name: Install native build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
+            libx11-dev libxi-dev libgl1-mesa-dev libegl1-mesa-dev pkg-config
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-linux
+      - run: cargo build --locked --release --target x86_64-unknown-linux-gnu
+      - name: Package binary and notices
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          name="ziel-${version}-x86_64-unknown-linux-gnu"
+          mkdir -p "release/${name}/licenses"
+          install -m 755 "target/x86_64-unknown-linux-gnu/release/Ziel" "release/${name}/Ziel"
+          cp README.md README.zh-CN.md SECURITY.md CHANGELOG.md \
+            LICENSE THIRD_PARTY_LICENSES.md THIRD_PARTY_NOTICES.md \
+            "release/${name}/"
+          cp -R licenses/. "release/${name}/licenses/"
+          cp -R docs "release/${name}/docs"
+          cp assets/Tektur-OFL.txt assets/fonts/STIX-Two-OFL.txt "release/${name}/"
+          tar -C release -czf "release/${name}.tar.gz" "$name"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ziel-linux
+          path: release/*.tar.gz
+          if-no-files-found: error
+          retention-days: 1
+
+  web:
+    name: Web bundle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: |
+            wasm-bindgen-cli@0.2.130
+            trunk@0.22.2
+      - name: Install binaryen
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends binaryen
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-web
+      - name: Build release Web bundle
+        env:
+          CARGO_PROFILE_RELEASE_OPT_LEVEL: z
+        run: trunk build --release --locked
+      - name: Optimize and package Web bundle
+        run: |
+          set -euo pipefail
+          find dist -maxdepth 1 -name '*_bg.wasm' -print0 | while IFS= read -r -d '' wasm; do
+            wasm-opt -Oz --strip-debug "$wasm" -o "${wasm}.opt"
+            mv "${wasm}.opt" "$wasm"
+          done
+          rm -f dist/.trunk-lock
+          du -h dist/* | sort -h
+          version="${GITHUB_REF_NAME#v}"
+          name="ziel-${version}-web"
+          mkdir -p release/web
+          cp -R dist/. release/web/
+          cp LICENSE SECURITY.md CHANGELOG.md \
+            THIRD_PARTY_LICENSES.md THIRD_PARTY_NOTICES.md release/web/
+          cp -R licenses release/web/licenses
+          cp -R docs release/web/docs
+          (cd release/web && zip -qr "../${name}.zip" .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ziel-web
+          path: release/*.zip
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish GitHub Release
+    needs: [linux, web]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ziel-*
+          path: release
+          merge-multiple: true
+      - name: Generate SHA256 checksums
+        run: |
+          cd release
+          sha256sum *.tar.gz *.zip > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release/*.tar.gz
+            release/*.zip
+            release/SHA256SUMS.txt
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
