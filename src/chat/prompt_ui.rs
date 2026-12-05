@@ -17,7 +17,7 @@ use crate::{
 };
 
 impl Harness {
-    pub(super) fn show_prompt_settings(&mut self, ui: &mut egui::Ui, art: &Art<'_>) {
+    pub(crate) fn show_prompt_settings(&mut self, ui: &mut egui::Ui, art: &Art<'_>) {
         let lang = self.book.language;
         let selected = ui
             .scope(|ui| {
@@ -50,18 +50,18 @@ impl Harness {
         }
     }
 
-    pub(super) fn open_prompt_editor(&mut self, prompt: Prompt) {
+    pub(crate) fn open_prompt_editor(&mut self, prompt: Prompt) {
         self.request_view(PaneContent::PromptEditor(prompt));
     }
 
-    pub(super) fn release_prompt_editor(&mut self, prompt: Prompt) {
+    pub(crate) fn release_prompt_editor(&mut self, prompt: Prompt) {
         self.prompt_docs.remove(&prompt);
         if self.focus_prompt_editor == Some(prompt) {
             self.focus_prompt_editor = None;
         }
     }
 
-    pub(super) fn paint_prompt_editor(
+    pub(crate) fn paint_prompt_editor(
         &mut self,
         ui: &mut egui::Ui,
         art: &Art<'_>,

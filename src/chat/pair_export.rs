@@ -19,7 +19,7 @@ const LABEL_GAP: u32 = 12;
 const SECTION_GAP: u32 = 24;
 
 #[cfg(not(target_arch = "wasm32"))]
-pub(super) fn save(
+pub(crate) fn save(
     definitions: FontDefinitions,
     colors: Palette,
     question: String,
@@ -29,7 +29,7 @@ pub(super) fn save(
 }
 
 #[cfg(target_arch = "wasm32")]
-pub(super) fn export(
+pub(crate) fn export(
     ctx: &eframe::egui::Context,
     colors: Palette,
     question: String,

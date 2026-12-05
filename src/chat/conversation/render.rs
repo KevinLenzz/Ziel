@@ -35,7 +35,7 @@ pub(crate) fn jump_icons(
     ]
 }
 
-pub(super) fn show_notices(
+pub(crate) fn show_notices(
     ui: &mut egui::Ui,
     art: &Art<'_>,
     lang: Lang,

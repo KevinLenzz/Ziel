@@ -15,9 +15,9 @@ mod render;
 mod tests;
 mod view;
 
-pub(super) use render::jump_icons;
+pub(crate) use render::jump_icons;
 
-pub(super) struct Pair {
+pub(crate) struct Pair {
     pub question: String,
     pub answer: String,
     reasoning: Option<reasoning::Reasoning>,
@@ -41,7 +41,7 @@ struct MessageStarts {
     answer: Option<f32>,
 }
 
-pub(super) enum PairAction {
+pub(crate) enum PairAction {
     Share(ShareAction),
     Regenerate,
     Edited,
@@ -53,7 +53,7 @@ pub(super) enum PairAction {
 
 /// An in-flight request: normal sends render at the end, regenerations inline.
 #[derive(Clone, Copy)]
-pub(super) struct PendingView<'a> {
+pub(crate) struct PendingView<'a> {
     pub regenerates: Option<usize>,
     pub question: &'a str,
     pub attachments: &'a [String],
@@ -72,7 +72,7 @@ enum Jump {
 }
 
 #[derive(Default)]
-pub(super) struct Conversation {
+pub(crate) struct Conversation {
     pub pairs: Vec<Pair>,
     /// If the store rejected a failed turn, keep its last preview until the
     /// next accepted send. It has no transcript index or editable actions.

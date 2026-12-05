@@ -16,6 +16,7 @@ pub(crate) use app::rows::{
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use app::window::resize_window;
 pub(crate) use app::window::{paint_edge_gradient, paint_focus_glow};
+pub(crate) use chat::{conversation, pair_export};
 pub(crate) use config::{doc as config_doc, file as config_file, ui as config_ui};
 pub(crate) use integrations::adapter::{editor as adapter_editor, ui as adapter_ui};
 pub(crate) use integrations::{
@@ -34,9 +35,9 @@ pub(crate) use ui::{
     a11y, clipboard, icons, image_output, keymap, marker_rail, queue_ui, sidebar_motion,
     text_overlay, theme, widgets,
 };
+mod chat;
 mod code_block;
 mod config;
-mod conversation;
 mod desktop;
 mod editor;
 mod file_tree;
@@ -47,10 +48,8 @@ mod layout_ui;
 mod markdown;
 mod math;
 mod mermaid;
-mod pair_export;
 mod pane_control;
 mod panes;
-mod prompt_ui;
 mod provider;
 
 mod session_ui;
