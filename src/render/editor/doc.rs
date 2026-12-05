@@ -98,7 +98,7 @@ impl EditorDoc {
     /// Dismisses the popup when the caret moved without a text edit. Clicking a
     /// token (or an arrow-key caret move) must not show completions for it;
     /// only typing refreshes the list.
-    pub(super) fn dismiss_completion_on_cursor_move(&mut self, cursor_index: usize) {
+    pub(crate) fn dismiss_completion_on_cursor_move(&mut self, cursor_index: usize) {
         if self.completion.open && self.completion.cursor != cursor_index {
             self.completion.open = false;
             self.completion.suppressed = None;
@@ -108,7 +108,7 @@ impl EditorDoc {
     /// Refreshes the completion popup from the cursor position. `prefix` is the
     /// identifier ending at the cursor; a new identifier clears a previous Esc
     /// dismissal, and shorter-than-two prefixes never open the popup.
-    pub(super) fn refresh_completion(
+    pub(crate) fn refresh_completion(
         &mut self,
         cursor_index: usize,
         edited: bool,
@@ -152,7 +152,7 @@ fn is_identifier_char(ch: char) -> bool {
 
 /// Keywords/builtins plus identifiers already used in the document, filtered by
 /// the typed prefix. Bounded and allocation-light enough for every keystroke.
-pub(super) fn completion_candidates(
+pub(crate) fn completion_candidates(
     language: Option<&str>,
     text: &str,
     prefix: &str,

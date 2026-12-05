@@ -648,7 +648,7 @@ mod wasm {
     use wasm_bindgen::prelude::*;
     use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement, HtmlImageElement};
 
-    pub(super) fn start(
+    pub(crate) fn start(
         ctx: &eframe::egui::Context,
         svg: String,
     ) -> std::sync::mpsc::Receiver<Result<Raster, Failure>> {

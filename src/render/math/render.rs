@@ -1,6 +1,6 @@
 use super::*;
 
-pub(super) fn paint_inline(
+pub(crate) fn paint_inline(
     ui: &mut Ui,
     image: &MathImage,
     tex: &str,
@@ -15,7 +15,7 @@ pub(super) fn paint_inline(
     }
 }
 
-pub(super) fn paint_display(
+pub(crate) fn paint_display(
     ui: &mut Ui,
     image: &MathImage,
     tex: &str,
@@ -41,13 +41,13 @@ pub(super) fn paint_display(
     ui.end_row();
 }
 
-pub(super) fn paint_pending_inline(ui: &mut Ui, size: egui::Vec2, muted: Color32) {
+pub(crate) fn paint_pending_inline(ui: &mut Ui, size: egui::Vec2, muted: Color32) {
     let size = egui::vec2(size.x.max(1.0), size.y.max(1.0));
     let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
     placeholder(ui, rect, muted);
 }
 
-pub(super) fn paint_pending_display(ui: &mut Ui, size: egui::Vec2, muted: Color32) {
+pub(crate) fn paint_pending_display(ui: &mut Ui, size: egui::Vec2, muted: Color32) {
     ui.end_row();
     let available = ui.available_width().max(1.0);
     let scale = (available / size.x.max(1.0)).min(1.0);
@@ -126,7 +126,7 @@ fn overlay_math(
 
 /// Keep 1:1 texels aligned with physical pixels. Leave genuinely rescaled
 /// images alone so they still respect the measured Markdown width and aspect.
-pub(super) fn formula_paint_rect(rect: Rect, texture_size: egui::Vec2, ppp: f32) -> Rect {
+pub(crate) fn formula_paint_rect(rect: Rect, texture_size: egui::Vec2, ppp: f32) -> Rect {
     if ((rect.size() * ppp) - texture_size).abs().max_elem() <= 0.5 {
         Rect::from_min_size(rect.min.round_to_pixels(ppp), texture_size / ppp)
     } else {
@@ -148,7 +148,7 @@ fn paint(ui: &Ui, rect: Rect, image: &MathImage) -> Rect {
 /// Rasterizes one formula without touching the cache. Used by tests; the
 /// production path prepares the MathML once and reuses it across colors.
 #[cfg(test)]
-pub(super) fn render_math(
+pub(crate) fn render_math(
     tex: &str,
     display: bool,
     font_size: f32,
@@ -172,14 +172,14 @@ fn layout_and_raster(
     rasterize(&laid, font, rgba, ppp)
 }
 
-pub(super) fn math_font() -> Result<&'static MathFont<'static>, String> {
+pub(crate) fn math_font() -> Result<&'static MathFont<'static>, String> {
     static FONT: OnceLock<Result<MathFont<'static>, String>> = OnceLock::new();
     FONT.get_or_init(|| MathFont::new(STIX, 0).map_err(|error| error.to_string()))
         .as_ref()
         .map_err(|error| error.clone())
 }
 
-pub(super) fn prepare(tex: &str, display: bool) -> Result<String, String> {
+pub(crate) fn prepare(tex: &str, display: bool) -> Result<String, String> {
     let mathml = latex_to_mathml(tex, display)?;
     // Validate once now so a broken formula is cached as an error instead of
     // surfacing the same message from every layout attempt.
@@ -307,7 +307,7 @@ fn is_xml_entity(entity: &str) -> bool {
         })
 }
 
-pub(super) fn rasterize(
+pub(crate) fn rasterize(
     laid: &formulary::Layout,
     font: &MathFont<'_>,
     rgba: [u8; 4],
@@ -415,7 +415,7 @@ pub(super) fn rasterize(
     })
 }
 
-pub(super) fn coverage_sample_factor(width: u32, height: u32) -> u32 {
+pub(crate) fn coverage_sample_factor(width: u32, height: u32) -> u32 {
     [4, 2]
         .into_iter()
         .find(|&factor| {
@@ -495,7 +495,7 @@ impl OutlinePen for GlyphPen {
     }
 }
 
-pub(super) fn quantize_ppp(ppp: f32) -> f32 {
+pub(crate) fn quantize_ppp(ppp: f32) -> f32 {
     let ppp = if ppp.is_finite() { ppp } else { 1.0 };
     // Quarter-point buckets let a 1.2/1.3 style scale mismatch resample the
     // texture by several percent, which shows up as blurry glyph edges. A
@@ -508,7 +508,7 @@ pub(super) fn quantize_ppp(ppp: f32) -> f32 {
     }
 }
 
-pub(super) fn hash_key(key: &RasterKey) -> u64 {
+pub(crate) fn hash_key(key: &RasterKey) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     key.hash(&mut hasher);

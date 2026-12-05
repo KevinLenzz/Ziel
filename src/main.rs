@@ -23,6 +23,7 @@ pub(crate) use integrations::{
     adapter, attachment_flow, attachments, documents, vision, voice, websearch,
 };
 pub(crate) use provider::{files as provider_files, transport as provider_transport};
+pub(crate) use render::{code_block, editor, markdown, math, mermaid};
 pub(crate) use sessions::{
     jobs as session_jobs, message_queue, prompts, reasoning, reply_meta, status as session_status,
     store as session_store, worktree as session_worktree,
@@ -36,21 +37,17 @@ pub(crate) use ui::{
     text_overlay, theme, widgets,
 };
 mod chat;
-mod code_block;
 mod config;
 mod desktop;
-mod editor;
 mod file_tree;
 mod i18n;
 mod integrations;
 mod layout;
 mod layout_ui;
-mod markdown;
-mod math;
-mod mermaid;
 mod pane_control;
 mod panes;
 mod provider;
+mod render;
 
 mod session_ui;
 mod sessions;

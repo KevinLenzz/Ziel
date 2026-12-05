@@ -34,7 +34,7 @@ mod render;
 #[cfg(test)]
 mod tests;
 
-const STIX: &[u8] = include_bytes!("../assets/fonts/STIXTwoMath-Regular.otf");
+const STIX: &[u8] = include_bytes!("../../assets/fonts/STIXTwoMath-Regular.otf");
 const MAX_PIXMAP_PX: u32 = 8192;
 // Limit the temporary supersampling mask per job (4 MiB RGBA). Very large
 // formulas fall back to tiny-skia's native AA, rather than multiplying memory.

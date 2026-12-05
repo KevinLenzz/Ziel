@@ -441,7 +441,7 @@ pub(crate) fn math_sources(text: &str) -> Vec<(String, bool)> {
     sources
 }
 
-pub(super) fn render_raster(
+pub(crate) fn render_raster(
     layout: &formulary::Layout,
     rgba: [u8; 4],
     ppp: f32,

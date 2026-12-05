@@ -282,7 +282,7 @@ pub(crate) fn show(
 /// One entry per logical line: its 1-based number and the y offset of its first
 /// visual row relative to the galley. Wrapped continuations are skipped because
 /// only a row following a `\n` starts a new logical line.
-pub(super) fn logical_line_starts(galley: &egui::Galley) -> Vec<(usize, f32)> {
+pub(crate) fn logical_line_starts(galley: &egui::Galley) -> Vec<(usize, f32)> {
     let mut lines = Vec::new();
     let mut line = 1;
     let mut at_start = true;

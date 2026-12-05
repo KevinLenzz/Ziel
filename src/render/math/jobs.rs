@@ -6,7 +6,7 @@ mod native {
     use std::sync::atomic::{AtomicBool, AtomicU64, Ordering as AtomicOrdering};
     use std::sync::{Condvar, Mutex, MutexGuard};
 
-    pub(in crate::math) struct Scheduler {
+    pub(in crate::render::math) struct Scheduler {
         shared: Arc<Shared>,
         started: Cell<bool>,
     }
@@ -47,7 +47,7 @@ mod native {
     }
 
     impl Scheduler {
-        pub(in crate::math) fn enqueue(
+        pub(in crate::render::math) fn enqueue(
             &self,
             key: RasterKey,
             layout: Arc<formulary::Layout>,
@@ -79,13 +79,13 @@ mod native {
             }
         }
 
-        pub(in crate::math) fn take_finished(&self) -> Vec<Finished> {
+        pub(in crate::render::math) fn take_finished(&self) -> Vec<Finished> {
             std::mem::take(&mut *lock(&self.shared.results))
         }
 
         /// Raises a still-queued job to the caller's priority. Jobs already in
         /// a worker cannot be preempted, but they finish one formula at a time.
-        pub(in crate::math) fn promote(&self, key: &RasterKey, priority: MathPriority) {
+        pub(in crate::render::math) fn promote(&self, key: &RasterKey, priority: MathPriority) {
             let mut queue = lock(&self.shared.queue);
             if !queue
                 .iter()
@@ -102,7 +102,7 @@ mod native {
             *queue = jobs.into();
         }
 
-        pub(in crate::math) fn step(&self) {}
+        pub(in crate::render::math) fn step(&self) {}
     }
 
     impl Drop for Scheduler {
@@ -145,14 +145,14 @@ mod wasm {
     use std::cell::Cell;
 
     #[derive(Default)]
-    pub(in crate::math) struct Scheduler {
+    pub(in crate::render::math) struct Scheduler {
         queue: RefCell<BinaryHeap<QueuedJob>>,
         results: RefCell<Vec<Finished>>,
         seq: Cell<u64>,
     }
 
     impl Scheduler {
-        pub(in crate::math) fn enqueue(
+        pub(in crate::render::math) fn enqueue(
             &self,
             key: RasterKey,
             layout: Arc<formulary::Layout>,
@@ -172,11 +172,11 @@ mod wasm {
             });
         }
 
-        pub(in crate::math) fn take_finished(&self) -> Vec<Finished> {
+        pub(in crate::render::math) fn take_finished(&self) -> Vec<Finished> {
             self.results.borrow_mut().drain(..).collect()
         }
 
-        pub(in crate::math) fn promote(&self, key: &RasterKey, priority: MathPriority) {
+        pub(in crate::render::math) fn promote(&self, key: &RasterKey, priority: MathPriority) {
             let mut queue = self.queue.borrow_mut();
             if !queue
                 .iter()
@@ -195,7 +195,7 @@ mod wasm {
 
         /// The browser has no worker threads; render at most one formula per
         /// frame so a long session can never block the event loop.
-        pub(in crate::math) fn step(&self) {
+        pub(in crate::render::math) fn step(&self) {
             let Some(job) = self.queue.borrow_mut().pop() else {
                 return;
             };
