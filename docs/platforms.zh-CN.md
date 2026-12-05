@@ -26,7 +26,7 @@ trunk serve --locked
 trunk build --release --locked
 ```
 
-开发页面默认在 `http://127.0.0.1:8080/`。部署时通过 HTTP(S) 发布整个 `dist/`，不要用 `file://` 直接打开 HTML。
+开发页面默认在 `http://127.0.0.1:8080/`。本地 `dist/` 构建需要通过 HTTP(S) 发布整个目录，不要用 `file://` 直接打开其中的 `index.html`；Release 下载的是下文所述的自包含单 HTML 文件，可直接打开。
 
 发布工作流还会设置 `CARGO_PROFILE_RELEASE_OPT_LEVEL=z`、thin LTO 与单 codegen unit，去掉生成 wasm 的调试段，并把 JavaScript、wasm 与许可证声明打包进一个自包含 HTML 文件。因此 Web 产物无需额外资源目录，也无需解压 zip 即可直接打开。
 

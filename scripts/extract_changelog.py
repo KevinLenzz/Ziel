@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Print the CHANGELOG.md section for a release tag (for example v0.1.0)."""
+"""Print the CHANGELOG.md section for a release tag (for example v0.1.1)."""
 
 from __future__ import annotations
 

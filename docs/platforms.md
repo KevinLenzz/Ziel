@@ -26,7 +26,7 @@ trunk serve --locked
 trunk build --release --locked
 ```
 
-The development page is served at `http://127.0.0.1:8080/`. Deploy the whole `dist/` directory over HTTP(S); do not open the HTML through `file://`.
+The development page is served at `http://127.0.0.1:8080/`. A local `dist/` build needs the whole directory served over HTTP(S); do not open its `index.html` through `file://`. The release download is the single self-contained HTML file described below and can be opened directly.
 
 The release workflow additionally sets `CARGO_PROFILE_RELEASE_OPT_LEVEL=z`, thin LTO, and one codegen unit, strips debug sections from the generated `*_bg.wasm`, and packages the JavaScript, wasm, and license notices into a single self-contained HTML file. The Web download is therefore directly usable without a separate asset directory or zip extraction.
 

@@ -111,11 +111,11 @@ your desktop session. Disable the tool when it is not needed.
 
 ## Release artifacts
 
-Release assets include a SHA256 checksum file. Download the archive and
+Release assets include a SHA256 checksum file. Download the artifact and
 `SHA256SUMS.txt` from the same release, then verify the checksum before running
-the binary or serving the Web bundle. Releases are not code-signed. Builds are
-produced by the GitHub Actions workflow in `.github/workflows/release.yml` from
-the tagged source.
+the binary or opening the self-contained Web HTML file. Releases are not
+code-signed. Builds are produced by the GitHub Actions workflow in
+`.github/workflows/release.yml` from the tagged source.
 
 ## Out of scope
 

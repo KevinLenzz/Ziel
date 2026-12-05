@@ -43,7 +43,7 @@ body:
     attributes:
       label: Version or commit
       description: The release tag or commit SHA you are running.
-      placeholder: v0.1.0 or 5a598cc
+      placeholder: v0.1.1 or 5a598cc
     validations:
       required: true
   - type: input

@@ -1,6 +1,6 @@
 # Third-Party Licenses
 
-The Rust dependency tree for Ziel 0.1.0 is pinned by `Cargo.lock`. This document lists direct dependencies, local vendored patches, bundled fonts and icons, and the license declarations for all transitive dependencies. It is generated from `cargo metadata --locked`; complete copyright notices are in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+The Rust dependency tree for Ziel 0.1.1 is pinned by `Cargo.lock`. This document lists direct dependencies, local vendored patches, bundled fonts and icons, and the license declarations for all transitive dependencies. It is generated from `cargo metadata --locked`; complete copyright notices are in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
 > This file is not legal advice. Before publishing, retain `licenses/`, `assets/*-OFL.txt`, and Cargo dependency source information. If a vendored crate has been modified, keep the upstream license and a description of the changes in its directory.
 

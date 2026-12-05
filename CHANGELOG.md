@@ -5,6 +5,38 @@ All notable changes to Ziel are documented here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Ziel is currently in
 the alpha stage; APIs, storage formats, and UI behavior may change before 1.0.
 
+## [0.1.1] - 2026-12-05
+
+A patch release focused on terminal control and Web distribution.
+
+### Added
+
+- `harness_pane` action `input` lets the model type into an already-connected
+  terminal tab, optionally pressing Enter, on native local PTYs and native/wasm
+  `wss://` gateways. It is offered only when the session permission is Auto or
+  Full control, is captured when the request is sent, and never opens a PTY,
+  connects a gateway, or changes terminal settings.
+
+### Changed
+
+- Web releases are now one self-contained HTML file with inlined JavaScript and
+  gzip+base64 wasm. It starts when opened directly and no longer needs a zip,
+  extraction, or a static server; Trunk's entry point moved to `web/index.html`.
+- Release wasm is stripped with `llvm-objcopy --strip-debug` instead of
+  `wasm-opt`, which produced broken wasm-bindgen exports. The Linux tarball no
+  longer includes `docs/`.
+
+### Fixed
+
+- GitHub release notes now use the matching `CHANGELOG.md` section instead of
+  only the auto-generated commit list.
+
+### Security
+
+- Terminal input is shell-equivalent. Models can execute commands in any
+  terminal the user has already connected when the session permission is Auto or
+  Full control; connect only trusted shells and gateways.
+
 ## [0.1.0] - 2026-12-05
 
 The first public alpha. It is intended for evaluation and feedback, not for
@@ -31,9 +63,7 @@ unattended or safety-critical use.
   without a worktree.
 - An `egui_dock` pane tree with conversation, Diff, Usage, Terminal, Files, and
   document/editor/adapter/prompt/guide views, per-session layout persistence, and
-  an AI pane-control kernel exposed through read-only skills. Connected terminal
-  panes can be read and driven by `harness_pane` input on native PTYs and
-  native/wasm `wss://` gateways.
+  an AI pane-control kernel exposed through read-only skills.
 - Native workspace tools (`read_file`, `glob`, `grep`, `write_file`,
   `apply_patch`, `shell`) with permission tiers and workspace path confinement.
 - Opt-in `agent-desktop` bridge for native desktop automation, with a fixed
@@ -60,9 +90,8 @@ unattended or safety-critical use.
   keyboard shortcuts, clipboard copy/cut/paste menus, notifications, and a
   resizable sidebar.
 - CI for formatting, dual-target Clippy/build, native tests, wasm browser tests,
-  and cargo-deny license checks. A tagged release workflow produces a Linux
-  tarball without `docs/` and a single-file self-contained Web HTML app with
-  SHA256 checksums; GitHub release notes are extracted from `CHANGELOG.md`.
+  and cargo-deny license checks; a tagged release workflow produces Linux
+  tarballs and Web bundles with SHA256 checksums.
 - Concise bilingual READMEs with an animated SVG banner and native/Web
   screenshots, detailed feature, platform, development, and third-party docs
   under `docs/`, plus issue/PR templates, `SECURITY.md`, and `CHANGELOG.md`.
@@ -75,10 +104,7 @@ unattended or safety-critical use.
   config assistant after an explicit send. See [SECURITY.md](SECURITY.md).
 - The native `shell` tool is not sandboxed and inherits the application user's
   permissions. The desktop tool can read screenshots/window content and control
-  `harness_pane` input can type into an already-connected terminal
-  and press Enter, so it can execute commands there when the session permission
-  is Auto or Full control. Enable them only with least privilege and trusted
-  workspaces, shells, and gateways.
+  applications. Enable them only with least privilege and trusted workspaces.
 - Third-party licenses, notices, and bundled font/icon terms are documented in
   `THIRD_PARTY_LICENSES.md` and `THIRD_PARTY_NOTICES.md`.
 
@@ -98,3 +124,5 @@ unattended or safety-critical use.
 - Some provider adapters, voice/image/document fallbacks, and desktop automation
   are experimental and depend on external services or binaries.
 - No auto-update, crash reporting, telemetry, or account system is included.
+- Auto-generated release notes describe changes at the GitHub level; detailed
+  release-to-release notes will be added as the project matures.
