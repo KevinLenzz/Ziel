@@ -470,7 +470,12 @@ pub(crate) fn apply_ui_font_size(ctx: &egui::Context, font_size: f32) {
 /// debug builds. They are a developer aid, not part of the interface, so the
 /// app turns them off; they would otherwise cover the header and toolbars.
 pub(crate) fn quiet_debug_overlays(style: &mut egui::Style) {
-    style.debug.show_unaligned = false;
+    #[cfg(debug_assertions)]
+    {
+        style.debug.show_unaligned = false;
+    }
+    #[cfg(not(debug_assertions))]
+    let _ = style;
 }
 
 /// Derives the font multiplier from the style a scope inherited. `roomy_style`

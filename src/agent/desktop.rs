@@ -273,19 +273,56 @@ fn read_capped(mut reader: impl std::io::Read, cap: usize) -> Vec<u8> {
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
+    use std::io::Write;
     use std::os::unix::fs::PermissionsExt;
+    use std::sync::atomic::{AtomicU64, Ordering};
 
     fn script(body: &str) -> PathBuf {
-        let serial = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |elapsed| elapsed.as_nanos());
-        let path = std::env::temp_dir().join(format!(
-            "ziel-agent-desktop-{}-{serial}.sh",
-            std::process::id()
-        ));
-        std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
-        path
+        // Every call gets a fresh path opened with `create_new`, so a test never
+        // rewrites a script another thread (or a stale process) may be executing.
+        // Reusing paths is what produced transient ETXTBSY failures.
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        let mut serial = NEXT.fetch_add(1, Ordering::Relaxed);
+        loop {
+            let path = std::env::temp_dir().join(format!(
+                "ziel-agent-desktop-{}-{serial}.sh",
+                std::process::id()
+            ));
+            match std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&path)
+            {
+                Ok(mut file) => {
+                    file.write_all(format!("#!/bin/sh\n{body}\n").as_bytes())
+                        .expect("write test script");
+                    file.set_permissions(std::fs::Permissions::from_mode(0o755))
+                        .expect("make test script executable");
+                    return path;
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+                    serial = NEXT.fetch_add(1, Ordering::Relaxed);
+                }
+                Err(error) => panic!("create test script: {error}"),
+            }
+        }
+    }
+
+    fn run_retrying_text_busy(access: &DesktopAccess, command: &str) -> Result<String, String> {
+        for attempt in 0..3 {
+            match access.run(command, &[]) {
+                Err(error)
+                    if attempt < 2
+                        && (error.contains("Text file busy") || error.contains("os error 26")) =>
+                {
+                    // Some filesystems report ETXTBSY briefly after the script is
+                    // closed; retrying avoids a spurious release-CI failure.
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+                result => return result,
+            }
+        }
+        unreachable!("the third attempt always returns")
     }
 
     fn access_to(path: PathBuf) -> DesktopAccess {
@@ -310,10 +347,19 @@ mod tests {
     }
 
     #[test]
+    fn temp_script_paths_are_unique() {
+        let first = script("exit 0");
+        let second = script("exit 0");
+        assert_ne!(first, second);
+        let _ = std::fs::remove_file(first);
+        let _ = std::fs::remove_file(second);
+    }
+
+    #[test]
     fn runs_an_allowlisted_command_without_a_shell() {
         let path = script("printf '{\"ok\":true,\"command\":\"%s\"}' \"$1\"");
         let access = access_to(path.clone());
-        let out = access.run("status", &[]).expect("status runs");
+        let out = run_retrying_text_busy(&access, "status").expect("status runs");
         assert!(out.contains("\"command\":\"status\""), "{out}");
         let _ = std::fs::remove_file(path);
     }
@@ -322,7 +368,7 @@ mod tests {
     fn non_zero_exit_surfaces_stderr() {
         let path = script("echo 'boom' >&2; exit 3");
         let access = access_to(path.clone());
-        let error = access.run("snapshot", &[]).expect_err("failure surfaces");
+        let error = run_retrying_text_busy(&access, "snapshot").expect_err("failure surfaces");
         assert!(error.contains("boom"), "{error}");
         assert!(error.contains('3'), "{error}");
         let _ = std::fs::remove_file(path);
