@@ -394,7 +394,10 @@ mod tests {
         let path = script("sleep 5");
         let mut access = access_to(path.clone());
         access.timeout = Duration::from_millis(120);
-        let error = access.run("snapshot", &[]).expect_err("timeout");
+        // Concurrent tests can fork while this fresh script is still settling,
+        // which surfaces as a transient ETXTBSY at spawn time; retry that here
+        // just like the other tests that execute a generated script.
+        let error = run_retrying_text_busy(&access, "snapshot").expect_err("timeout");
         assert!(error.contains("超时"), "{error}");
         let _ = std::fs::remove_file(path);
     }
