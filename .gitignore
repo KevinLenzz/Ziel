@@ -3,3 +3,5 @@
 /tmp
 /tools
 /.zed
+__pycache__/
+*.py[co]

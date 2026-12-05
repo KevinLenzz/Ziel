@@ -43,7 +43,6 @@ jobs:
             LICENSE THIRD_PARTY_LICENSES.md THIRD_PARTY_NOTICES.md \
             "release/${name}/"
           cp -R licenses/. "release/${name}/licenses/"
-          cp -R docs "release/${name}/docs"
           cp assets/Tektur-OFL.txt assets/fonts/STIX-Two-OFL.txt "release/${name}/"
           tar -C release -czf "release/${name}.tar.gz" "$name"
       - uses: actions/upload-artifact@v4
@@ -54,7 +53,7 @@ jobs:
           retention-days: 1
 
   web:
-    name: Web bundle
+    name: Web single-file app
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -67,39 +66,31 @@ jobs:
           tool: |
             wasm-bindgen-cli@0.2.130
             trunk@0.22.2
-      - name: Install binaryen
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends binaryen
       - uses: Swatinem/rust-cache@v2
         with:
           key: release-web
-      - name: Build release Web bundle
+      - name: Install llvm-objcopy
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends llvm
+      - name: Build release Web app
         env:
           CARGO_PROFILE_RELEASE_OPT_LEVEL: z
         run: trunk build --release --locked
-      - name: Optimize and package Web bundle
+      - name: Strip and package single-file Web app
         run: |
           set -euo pipefail
           find dist -maxdepth 1 -name '*_bg.wasm' -print0 | while IFS= read -r -d '' wasm; do
-            wasm-opt -Oz --strip-debug "$wasm" -o "${wasm}.opt"
-            mv "${wasm}.opt" "$wasm"
+            llvm-objcopy --strip-debug --remove-section=name "$wasm" "${wasm}.stripped"
+            mv "${wasm}.stripped" "$wasm"
           done
-          rm -f dist/.trunk-lock
           du -h dist/* | sort -h
           version="${GITHUB_REF_NAME#v}"
-          name="ziel-${version}-web"
-          mkdir -p release/web
-          cp -R dist/. release/web/
-          cp LICENSE SECURITY.md CHANGELOG.md \
-            THIRD_PARTY_LICENSES.md THIRD_PARTY_NOTICES.md release/web/
-          cp -R licenses release/web/licenses
-          cp -R docs release/web/docs
-          (cd release/web && zip -qr "../${name}.zip" .)
+          python3 scripts/package_web_single.py dist "release/ziel-${version}-web.html"
       - uses: actions/upload-artifact@v4
         with:
           name: ziel-web
-          path: release/*.zip
+          path: release/*.html
           if-no-files-found: error
           retention-days: 1
 
@@ -109,21 +100,28 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           pattern: ziel-*
           path: release
           merge-multiple: true
+      - name: Generate release notes from CHANGELOG.md
+        run: |
+          python3 scripts/extract_changelog.py "$GITHUB_REF_NAME" > release-notes.md
+          printf '\n\n---\n\nFull Changelog: %s/%s/commits/%s\n' \
+            "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" >> release-notes.md
       - name: Generate SHA256 checksums
         run: |
           cd release
-          sha256sum *.tar.gz *.zip > SHA256SUMS.txt
+          sha256sum *.tar.gz *.html > SHA256SUMS.txt
           cat SHA256SUMS.txt
       - uses: softprops/action-gh-release@v2
         with:
           files: |
             release/*.tar.gz
-            release/*.zip
+            release/*.html
             release/SHA256SUMS.txt
-          generate_release_notes: true
+          body_path: release-notes.md
+          generate_release_notes: false
           prerelease: ${{ contains(github.ref_name, '-') }}
