@@ -14,7 +14,7 @@ impl Harness {
         }
     }
 
-    pub(super) fn run_pane_action(&mut self, action: Action) -> Result<String, String> {
+    pub(crate) fn run_pane_action(&mut self, action: Action) -> Result<String, String> {
         match action {
             Action::List => Ok(self.pane_report()),
             Action::Read { pane, max_chars } => self.read_pane(pane, max_chars),

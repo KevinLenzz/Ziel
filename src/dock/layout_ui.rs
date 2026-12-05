@@ -22,12 +22,12 @@ use crate::{
 };
 
 impl Harness {
-    pub(super) fn layout_key(&self, index: usize) -> Option<u64> {
+    pub(crate) fn layout_key(&self, index: usize) -> Option<u64> {
         self.book.sessions.get(index)?.threads.first().map(|t| t.id)
     }
 
     /// Saves the current dock for `selected` before another session replaces it.
-    pub(super) fn save_active_layout(&mut self) {
+    pub(crate) fn save_active_layout(&mut self) {
         let index = self.selected;
         let Some(key) = self.layout_key(index) else {
             return;
@@ -48,7 +48,7 @@ impl Harness {
 
     /// Replaces the dock with the saved layout for `index`, or the default
     /// single conversation pane when nothing usable is stored.
-    pub(super) fn load_layout_for(&mut self, index: usize) {
+    pub(crate) fn load_layout_for(&mut self, index: usize) {
         let Some(key) = self.layout_key(index) else {
             self.panes = crate::panes::PaneTree::conversation();
             return;
@@ -71,7 +71,7 @@ impl Harness {
 
     /// PTYs and their in-memory connection drafts belong to one physical dock.
     /// Buffers keyed by file/prompt/adapter identity intentionally survive.
-    pub(super) fn release_dock_runtimes(&mut self) {
+    pub(crate) fn release_dock_runtimes(&mut self) {
         for id in self.panes.tab_ids() {
             self.terminals.remove(&id);
             self.terminal_drafts.remove(&id);
@@ -88,7 +88,7 @@ impl Harness {
     /// Mirrors dock mutations into the Book. Writes are deferred while a
     /// pointer drag is in progress so separator resizing cannot hammer the
     /// metadata file with one save per frame.
-    pub(super) fn sync_layout(&mut self, ctx: &egui::Context) {
+    pub(crate) fn sync_layout(&mut self, ctx: &egui::Context) {
         let index = self.selected;
         let Some(key) = self.layout_key(index) else {
             return;
@@ -115,7 +115,7 @@ impl Harness {
     /// Persists a layout change once dragging has stopped. Called every frame
     /// (not just while the dock is visible) so a deferred write still lands when
     /// the user drags a separator and immediately opens 「更多」.
-    pub(super) fn flush_layout(&mut self, ctx: &egui::Context) {
+    pub(crate) fn flush_layout(&mut self, ctx: &egui::Context) {
         let Some(since) = self.layout_dirty else {
             return;
         };

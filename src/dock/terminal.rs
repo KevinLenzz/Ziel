@@ -17,7 +17,7 @@ use crate::i18n::{self, Key, Lang};
 
 /// Wire framing understood by the remote PTY gateway.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) enum GatewayProtocol {
+pub(crate) enum GatewayProtocol {
     #[default]
     TaggedBinary,
     Ttyd,
@@ -26,9 +26,9 @@ pub(super) enum GatewayProtocol {
 }
 
 impl GatewayProtocol {
-    pub(super) const ALL: [Self; 4] = [Self::TaggedBinary, Self::Ttyd, Self::JsonResize, Self::Raw];
+    pub(crate) const ALL: [Self; 4] = [Self::TaggedBinary, Self::Ttyd, Self::JsonResize, Self::Raw];
 
-    pub(super) const fn label(self) -> &'static str {
+    pub(crate) const fn label(self) -> &'static str {
         match self {
             Self::TaggedBinary => "TaggedBinary",
             Self::Ttyd => "ttyd",
@@ -41,17 +41,17 @@ impl GatewayProtocol {
 /// User-editable settings for one terminal pane. `token` is intentionally not
 /// persisted anywhere: it exists only while this pane is alive.
 #[derive(Clone, Debug, Default)]
-pub(super) struct Draft {
+pub(crate) struct Draft {
     /// Native local PTY vs. remote gateway. The Web build always treats a
     /// non-empty URL as remote, regardless of this flag.
-    pub(super) remote: bool,
-    pub(super) url: String,
-    pub(super) protocol: GatewayProtocol,
-    pub(super) token: String,
+    pub(crate) remote: bool,
+    pub(crate) url: String,
+    pub(crate) protocol: GatewayProtocol,
+    pub(crate) token: String,
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub(super) enum GatewayError {
+pub(crate) enum GatewayError {
     Empty,
     Invalid(String),
     InsecureRemote,
@@ -59,7 +59,7 @@ pub(super) enum GatewayError {
 }
 
 impl GatewayError {
-    pub(super) fn text(self, lang: Lang) -> String {
+    pub(crate) fn text(self, lang: Lang) -> String {
         match self {
             Self::Empty => i18n::t(lang, Key::TerminalGatewayEmpty).to_owned(),
             Self::Invalid(detail) => {
@@ -76,7 +76,7 @@ impl GatewayError {
 /// `ws://` is only accepted for loopback hosts; any other cleartext endpoint
 /// would expose the shell stream to the network. Credentials in the authority
 /// are rejected because they tend to leak into logs and browser history.
-pub(super) fn validate_gateway_url(url: &str) -> Result<(), GatewayError> {
+pub(crate) fn validate_gateway_url(url: &str) -> Result<(), GatewayError> {
     let url = url.trim();
     if url.is_empty() {
         return Err(GatewayError::Empty);
@@ -553,7 +553,7 @@ mod imp {
     }
 }
 
-pub(super) use imp::Session;
+pub(crate) use imp::Session;
 
 #[cfg(test)]
 mod tests {

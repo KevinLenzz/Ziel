@@ -26,16 +26,16 @@ use egui_dock::{
 use crate::layout::{DockLayout, LayoutNode, LayoutTab, StoredView, VERSION};
 
 /// Smallest logical extent a pane may keep when deciding whether a split still fits.
-pub(super) const MIN_PANE: f32 = 180.;
+pub(crate) const MIN_PANE: f32 = 180.;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Axis {
+pub(crate) enum Axis {
     Horizontal,
     Vertical,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Direction {
+pub(crate) enum Direction {
     Left,
     Right,
     Up,
@@ -61,7 +61,7 @@ fn dock_split(direction: Direction) -> DockSplit {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub(super) enum PaneContent {
+pub(crate) enum PaneContent {
     Conversation,
     Diff,
     Usage,
@@ -87,14 +87,14 @@ pub(super) enum PaneContent {
 
 impl PaneContent {
     /// The conversation tab anchors the dock and can never be closed.
-    pub(super) fn is_conversation(&self) -> bool {
+    pub(crate) fn is_conversation(&self) -> bool {
         matches!(self, Self::Conversation)
     }
 
     /// Documentation panes are meant to be read: a half-width split clips
     /// their tables and code. They join the focused pane as a full-width tab
     /// instead, while editable scripts and files keep the split behavior.
-    pub(super) fn opens_full_width(&self) -> bool {
+    pub(crate) fn opens_full_width(&self) -> bool {
         matches!(
             self,
             Self::WebGuide | Self::VoiceGuide | Self::ImageGuide | Self::DocGuide
@@ -105,7 +105,7 @@ impl PaneContent {
     /// reopening the same identity focuses its tab instead of duplicating it.
     /// Type-scoped views (terminal, files, diff, usage) may be opened any
     /// number of times; the only unique pane is the conversation.
-    pub(super) fn reuses_existing_tab(&self) -> bool {
+    pub(crate) fn reuses_existing_tab(&self) -> bool {
         matches!(
             self,
             Self::Markdown(_)
@@ -122,12 +122,12 @@ impl PaneContent {
 
 /// One egui_dock tab: a view plus the stable id used to key per-pane state (terminals).
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Pane {
+pub(crate) struct Pane {
     pub id: u64,
     pub content: PaneContent,
 }
 
-pub(super) struct PaneTree {
+pub(crate) struct PaneTree {
     dock: DockState<Pane>,
     next_id: u64,
     /// Last focused pane body in logical coordinates, used to reject splits that would
@@ -139,14 +139,14 @@ pub(super) struct PaneTree {
 }
 
 /// One tab in a physical pane, as reported to the pane-perception kernel.
-pub(super) struct PaneTabSummary {
+pub(crate) struct PaneTabSummary {
     pub id: u64,
     pub content: PaneContent,
     pub active: bool,
 }
 
 /// One physical split (leaf node) and the tabs it contains.
-pub(super) struct PaneLeafSummary {
+pub(crate) struct PaneLeafSummary {
     pub rect: Option<Rect>,
     pub tabs: Vec<PaneTabSummary>,
     pub focused: bool,
@@ -486,7 +486,7 @@ impl PaneTree {
     }
 
     /// Removes a view whose backing item was deleted, even if its tab is inactive.
-    pub(super) fn close_view(&mut self, content: &PaneContent) {
+    pub(crate) fn close_view(&mut self, content: &PaneContent) {
         if !content.is_conversation()
             && let Some(path) = self.dock.find_tab_from(|pane| &pane.content == content)
         {

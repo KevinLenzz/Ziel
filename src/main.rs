@@ -18,6 +18,9 @@ pub(crate) use app::window::resize_window;
 pub(crate) use app::window::{paint_edge_gradient, paint_focus_glow};
 pub(crate) use chat::{conversation, pair_export};
 pub(crate) use config::{doc as config_doc, file as config_file, ui as config_ui};
+#[cfg(target_arch = "wasm32")]
+pub(crate) use dock::web;
+pub(crate) use dock::{file_tree, layout, pane_control, panes, terminal};
 pub(crate) use integrations::adapter::{editor as adapter_editor, ui as adapter_ui};
 pub(crate) use integrations::{
     adapter, attachment_flow, attachments, documents, vision, voice, websearch,
@@ -39,23 +42,16 @@ pub(crate) use ui::{
 mod chat;
 mod config;
 mod desktop;
-mod file_tree;
+mod dock;
 mod i18n;
 mod integrations;
-mod layout;
-mod layout_ui;
-mod pane_control;
-mod panes;
 mod provider;
 mod render;
 
 mod session_ui;
 mod sessions;
 mod skills;
-mod terminal;
 mod ui;
-#[cfg(target_arch = "wasm32")]
-mod web;
 mod workspace_context;
 mod workspace_tools;
 

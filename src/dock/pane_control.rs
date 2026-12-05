@@ -33,12 +33,12 @@ use crate::{
 
 /// Maximum queued pane requests across all runs. A runaway tool loop cannot
 /// build an unbounded backlog on the UI thread.
-pub(super) const MAX_PENDING: usize = 64;
-pub(super) const DEFAULT_READ_CHARS: usize = 12_000;
-pub(super) const MAX_READ_CHARS: usize = 24_000;
+pub(crate) const MAX_PENDING: usize = 64;
+pub(crate) const DEFAULT_READ_CHARS: usize = 12_000;
+pub(crate) const MAX_READ_CHARS: usize = 24_000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Guide {
+pub(crate) enum Guide {
     Web,
     Voice,
     Image,
@@ -46,7 +46,7 @@ pub(super) enum Guide {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) enum ViewSpec {
+pub(crate) enum ViewSpec {
     Diff,
     Usage,
     Terminal,
@@ -58,7 +58,7 @@ pub(super) enum ViewSpec {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Placement {
+pub(crate) enum Placement {
     /// Split in the first direction that fits, otherwise add a tab.
     Auto,
     Tab,
@@ -66,7 +66,7 @@ pub(super) enum Placement {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) enum Action {
+pub(crate) enum Action {
     List,
     Read {
         pane: Option<u64>,
@@ -97,7 +97,7 @@ pub(super) enum Action {
 /// Deserialized arguments of the `harness_pane` rig tool. Kept here so the
 /// runtime only sees the kernel's own types.
 #[derive(Debug, Deserialize)]
-pub(super) struct ToolArgs {
+pub(crate) struct ToolArgs {
     pub action: String,
     #[serde(default)]
     pub pane: Option<u64>,
@@ -128,9 +128,9 @@ struct Inner {
 
 /// Cloneable handle held by the runtime tool. Each clone shares one UI queue.
 #[derive(Clone)]
-pub(super) struct Control(Arc<Inner>);
+pub(crate) struct Control(Arc<Inner>);
 
-pub(super) struct Request {
+pub(crate) struct Request {
     action: Action,
     reply: oneshot::Sender<Result<String, String>>,
 }
@@ -190,7 +190,7 @@ impl Control {
     }
 }
 
-pub(super) fn view_name(content: &PaneContent) -> String {
+pub(crate) fn view_name(content: &PaneContent) -> String {
     match content {
         PaneContent::Conversation => "conversation".into(),
         PaneContent::Diff => "diff".into(),

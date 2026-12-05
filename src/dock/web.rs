@@ -3,7 +3,7 @@ use web_sys::{Blob, BlobPropertyBag, Document, HtmlAnchorElement, HtmlCanvasElem
 
 use crate::Harness;
 
-pub(super) fn launch() {
+pub(crate) fn launch() {
     wasm_bindgen_futures::spawn_local(async {
         let Ok(document) = document() else {
             return;
@@ -50,7 +50,7 @@ fn document() -> Result<Document, JsValue> {
 }
 
 // Call from a user click, rather than from the asynchronous screenshot callback.
-pub(super) fn download_png(filename: &str, bytes: &[u8]) -> Result<(), JsValue> {
+pub(crate) fn download_png(filename: &str, bytes: &[u8]) -> Result<(), JsValue> {
     let document = document()?;
     let body = document
         .body()
