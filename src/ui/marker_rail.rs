@@ -6,7 +6,7 @@ const MAX_NEIGHBORS: usize = 5;
 const STEP_SECONDS: f64 = 0.15;
 
 #[derive(Default)]
-pub(super) struct MarkerRail {
+pub(crate) struct MarkerRail {
     index: Option<usize>,
     from: f32,
     started_at: f64,
@@ -32,7 +32,7 @@ impl MarkerRail {
         self.from
     }
 
-    pub(super) fn show(
+    pub(crate) fn show(
         &mut self,
         ui: &mut egui::Ui,
         art: &Art<'_>,

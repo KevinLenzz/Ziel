@@ -1,6 +1,3 @@
-mod a11y;
-#[cfg(target_arch = "wasm32")]
-mod a11y_web;
 mod agent_runtime;
 mod ai_config;
 mod app;
@@ -29,7 +26,14 @@ pub(crate) use sessions::{
     jobs as session_jobs, message_queue, prompts, reasoning, reply_meta, status as session_status,
     store as session_store, worktree as session_worktree,
 };
-mod clipboard;
+#[cfg(target_arch = "wasm32")]
+pub(crate) use ui::a11y_web;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use ui::window_controls;
+pub(crate) use ui::{
+    a11y, clipboard, icons, image_output, keymap, marker_rail, queue_ui, sidebar_motion,
+    text_overlay, theme, widgets,
+};
 mod code_block;
 mod config;
 mod conversation;
@@ -37,14 +41,10 @@ mod desktop;
 mod editor;
 mod file_tree;
 mod i18n;
-mod icons;
-mod image_output;
 mod integrations;
-mod keymap;
 mod layout;
 mod layout_ui;
 mod markdown;
-mod marker_rail;
 mod math;
 mod mermaid;
 mod pair_export;
@@ -52,20 +52,14 @@ mod pane_control;
 mod panes;
 mod prompt_ui;
 mod provider;
-mod queue_ui;
 
 mod session_ui;
 mod sessions;
-mod sidebar_motion;
 mod skills;
 mod terminal;
-mod text_overlay;
-mod theme;
+mod ui;
 #[cfg(target_arch = "wasm32")]
 mod web;
-mod widgets;
-#[cfg(not(target_arch = "wasm32"))]
-mod window_controls;
 mod workspace_context;
 mod workspace_tools;
 

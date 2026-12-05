@@ -4,7 +4,7 @@ const HOVER_GRACE: f64 = 0.075;
 const FREQUENCY: f64 = 26.;
 
 #[derive(Default)]
-pub(super) struct SidebarMotion {
+pub(crate) struct SidebarMotion {
     position: f64,
     velocity: f64,
     open: bool,
@@ -14,11 +14,11 @@ pub(super) struct SidebarMotion {
 }
 
 impl SidebarMotion {
-    pub(super) fn progress(&self) -> f32 {
+    pub(crate) fn progress(&self) -> f32 {
         self.position as f32
     }
 
-    pub(super) fn update(&mut self, now: f64, hovered: bool, held_open: bool) -> Option<Duration> {
+    pub(crate) fn update(&mut self, now: f64, hovered: bool, held_open: bool) -> Option<Duration> {
         let elapsed = self
             .last_frame
             .replace(now)

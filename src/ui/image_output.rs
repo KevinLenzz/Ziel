@@ -13,10 +13,10 @@ use eframe::egui::ColorImage;
 use image::{ExtendedColorType, ImageEncoder, codecs::png::PngEncoder};
 
 #[cfg(not(target_arch = "wasm32"))]
-pub(super) type Artifact = PathBuf;
+pub(crate) type Artifact = PathBuf;
 
 #[cfg(target_arch = "wasm32")]
-pub(super) struct Artifact {
+pub(crate) struct Artifact {
     pub filename: &'static str,
     pub bytes: Vec<u8>,
 }
@@ -78,7 +78,7 @@ fn output_png(
     Ok(Artifact { filename, bytes })
 }
 
-pub(super) fn save_pair(image: &image::RgbImage) -> io::Result<Artifact> {
+pub(crate) fn save_pair(image: &image::RgbImage) -> io::Result<Artifact> {
     output_png(
         "conversation",
         image.as_raw(),
@@ -88,7 +88,7 @@ pub(super) fn save_pair(image: &image::RgbImage) -> io::Result<Artifact> {
     )
 }
 
-pub(super) fn save_screenshot(shot: &ColorImage) -> io::Result<Artifact> {
+pub(crate) fn save_screenshot(shot: &ColorImage) -> io::Result<Artifact> {
     let pixels: Vec<u8> = shot
         .pixels
         .iter()
@@ -104,7 +104,7 @@ pub(super) fn save_screenshot(shot: &ColorImage) -> io::Result<Artifact> {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub(super) fn show_in_file_manager(path: &Path) -> io::Result<()> {
+pub(crate) fn show_in_file_manager(path: &Path) -> io::Result<()> {
     let folder = path
         .parent()
         .ok_or_else(|| io::Error::other("图片没有所在目录"))?;

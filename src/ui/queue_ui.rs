@@ -11,7 +11,7 @@ use crate::{
     message_queue::Queue,
 };
 
-pub(super) enum Action {
+pub(crate) enum Action {
     Clear,
     Remove(u64),
     Edit(u64),
@@ -21,7 +21,7 @@ pub(super) enum Action {
     SendNow(u64),
 }
 
-pub(super) fn preferred_height(queue: &Queue, art: &Art<'_>) -> f32 {
+pub(crate) fn preferred_height(queue: &Queue, art: &Art<'_>) -> f32 {
     let font = crate::theme::Typography::default().body * art.font_scale;
     let header = font + 26. * art.scale;
     let row = font * 2. + 27. * art.scale;
@@ -36,7 +36,7 @@ pub(super) fn preferred_height(queue: &Queue, art: &Art<'_>) -> f32 {
 
 /// The editor is drawn below the list instead of replacing a row, so the rows
 /// after the edited one stay visible and the list keeps its stable order.
-pub(super) fn show(
+pub(crate) fn show(
     ui: &mut egui::Ui,
     queue: &mut Queue,
     thread: u64,

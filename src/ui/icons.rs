@@ -64,7 +64,7 @@ const CONTROLS: &[(&str, Icon)] = &[
     ("x-square", Icon::SquareX),
 ];
 
-pub(super) fn controls(
+pub(crate) fn controls(
     ctx: &Context,
     color: Color32,
 ) -> impl Iterator<Item = (&'static str, TextureHandle)> + '_ {
@@ -75,7 +75,7 @@ pub(super) fn controls(
 
 /// Toasts can outlive a theme switch, so keep neutral masks and supply the
 /// current theme colors at paint time instead of storing tinted textures per toast.
-pub(super) struct ToastTextures {
+pub(crate) struct ToastTextures {
     info: TextureHandle,
     warning: TextureHandle,
     error: TextureHandle,
@@ -84,7 +84,7 @@ pub(super) struct ToastTextures {
 }
 
 impl ToastTextures {
-    pub(super) fn new(ctx: &Context) -> Self {
+    pub(crate) fn new(ctx: &Context) -> Self {
         let mask = |icon| texture(ctx, icon, Color32::WHITE);
         Self {
             info: mask(Icon::Info),
@@ -95,7 +95,7 @@ impl ToastTextures {
         }
     }
 
-    pub(super) fn show(&self, ctx: &Context, toasts: &mut egui_notify::Toasts) {
+    pub(crate) fn show(&self, ctx: &Context, toasts: &mut egui_notify::Toasts) {
         use egui_notify::ToastLevel;
         let style = ctx.global_style();
         let visuals = &style.visuals;

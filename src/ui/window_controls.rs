@@ -5,7 +5,7 @@ use eframe::egui::{
 use crate::Art;
 
 #[derive(Default)]
-pub(super) struct WindowControls {
+pub(crate) struct WindowControls {
     handed_off_press: Option<Pos2>,
 }
 
@@ -21,7 +21,7 @@ fn maximize_control(maximized: bool) -> (&'static str, &'static str) {
 }
 
 impl WindowControls {
-    pub(super) fn show(&mut self, ctx: &egui::Context, art: &Art<'_>) {
+    pub(crate) fn show(&mut self, ctx: &egui::Context, art: &Art<'_>) {
         egui::Area::new(Id::unique("window-controls"))
             .order(egui::Order::Foreground)
             .fixed_pos(art.at(12., 14.))
@@ -76,7 +76,7 @@ impl WindowControls {
         });
     }
 
-    pub(super) fn reconcile_input(&mut self, raw: &mut egui::RawInput) {
+    pub(crate) fn reconcile_input(&mut self, raw: &mut egui::RawInput) {
         let Some(pos) = self.handed_off_press.take() else {
             return;
         };
