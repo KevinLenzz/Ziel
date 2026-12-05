@@ -50,7 +50,7 @@ Web 不显示桌面窗口控制，左上角提供可点击或触摸的侧栏开�
 
 ## 主题与多语言
 
-颜色与字号统一在 `src/theme.rs`（`Palette` / `Typography` / `Theme` / `app_visuals`）集中管理，绘制代码不直接硬编码颜色或字号。内置默认主题与 Catppuccin 的 Latte、Frappé、Macchiato、Mocha 四套主题（`ThemeKind`），在「更多」顶部以带真实配色预览的卡片选择；新增主题只需增加一套 `Theme` 数据并加入 `ThemeKind::all()`。界面字号保存在 `Book.font_size`，在「更多」顶部切换，且独立于窗口缩放；缩放窗口只改变间距与控件尺寸，不改变字号。界面文字统一在 `src/i18n.rs` 字典（`Lang` + `Key` + `t`），当前语言存入 `Book.language`；在「更多」顶部可在中文 / English 间切换（字典正逐步覆盖所有表面）。侧栏中超出圆角矩形宽度的会话名在悬停时像灯带一样向左循环滚动；会话名由会话内容总结而来，不是用户命名。
+颜色与字号统一在 `src/ui/theme.rs`（`Palette` / `Typography` / `Theme` / `app_visuals`）集中管理，绘制代码不直接硬编码颜色或字号。内置默认主题与 Catppuccin 的 Latte、Frappé、Macchiato、Mocha 四套主题（`ThemeKind`），在「更多」顶部以带真实配色预览的卡片选择；新增主题只需增加一套 `Theme` 数据并加入 `ThemeKind::all()`。界面字号保存在 `Book.font_size`，在「更多」顶部切换，且独立于窗口缩放；缩放窗口只改变间距与控件尺寸，不改变字号。界面文字统一在 `src/ui/i18n.rs` 字典（`Lang` + `Key` + `t`），当前语言存入 `Book.language`；在「更多」顶部可在中文 / English 间切换（字典正逐步覆盖所有表面）。侧栏中超出圆角矩形宽度的会话名在悬停时像灯带一样向左循环滚动；会话名由会话内容总结而来，不是用户命名。
 
 ## 分屏与视图
 
@@ -62,27 +62,44 @@ Web 不显示桌面窗口控制，左上角提供可点击或触摸的侧栏开�
 
 ## 无障碍与外部 agent
 
-原生 Linux 通过 eframe 的 `accesskit` feature 接入 AccessKit，`accesskit_winit` 再启动 `accesskit_unix` 的 AT-SPI 桥，窗口会以 `window → tab / treeitem / button / textfield` 等角色出现在辅助功能树中。默认 egui 控件自动带角色；自绘控件（侧栏分组与会话行、节点行、文件树行、输入栏图标按钮、主题卡片、代码块复制、来源链接等）在 `src/a11y.rs` 中补上名称、选中／展开状态和语义动作。侧栏分组与节点可语义点击展开／折叠；文件树行由语义层转成与鼠标相同的打开文件／展开目录动作；输入框支持 `SetValue`，因此外部工具可直接写入草稿；侧栏收起时还保留一个不可见的「展开侧边栏」按钮，激活后固定侧栏，让无法悬停的 agent 也能进入侧栏。`agent-desktop snapshot/click/set-value` 已验证可以展开侧栏、打开会话、展开文件树、打开文件并填写消息输入框。
+原生 Linux 通过 eframe 的 `accesskit` feature 接入 AccessKit，`accesskit_winit` 再启动 `accesskit_unix` 的 AT-SPI 桥，窗口会以 `window → tab / treeitem / button / textfield` 等角色出现在辅助功能树中。默认 egui 控件自动带角色；自绘控件（侧栏分组与会话行、节点行、文件树行、输入栏图标按钮、主题卡片、代码块复制、来源链接等）在 `src/ui/a11y.rs` 中补上名称、选中／展开状态和语义动作。侧栏分组与节点可语义点击展开／折叠；文件树行由语义层转成与鼠标相同的打开文件／展开目录动作；输入框支持 `SetValue`，因此外部工具可直接写入草稿；侧栏收起时还保留一个不可见的「展开侧边栏」按钮，激活后固定侧栏，让无法悬停的 agent 也能进入侧栏。`agent-desktop snapshot/click/set-value` 已验证可以展开侧栏、打开会话、展开文件树、打开文件并填写消息输入框。
 
 外部 AccessKit 对 pane 的操作（激活 tab、关闭 tab、拖动分隔条）直接修改 egui_dock，但每帧绘制后由同一个 `PaneTree` 快照写回 `Book.layouts`；关闭 tab 的运行时/缓存清理复用 `harness_pane` 的共享规则（最后一个显示该视图的 tab 关闭时才释放共享缓冲区）。tab 与关闭按钮的 AccessKit 描述带稳定 pane id 和 view 类型，外部 agent 可据此与 `harness_pane list` 的 id 对齐。
 
-Linux 桌面可能默认关闭辅助功能（KDE 下 `org.a11y.Status IsEnabled` 为 `false`）；此时 AccessKit 按平台策略不注册到 AT-SPI 总线。先启动屏幕阅读器（例如 Orca）或在系统设置中开启辅助功能，再启动或重新聚焦 Ziel，外部 agent 才能看到完整窗口树。Web 后端没有 AccessKit，仍使用 `src/a11y_web.rs` 的视觉隐藏 ARIA 树，只镜像 pane 与标签页结构。
+Linux 桌面可能默认关闭辅助功能（KDE 下 `org.a11y.Status IsEnabled` 为 `false`）；此时 AccessKit 按平台策略不注册到 AT-SPI 总线。先启动屏幕阅读器（例如 Orca）或在系统设置中开启辅助功能，再启动或重新聚焦 Ziel，外部 agent 才能看到完整窗口树。Web 后端没有 AccessKit，仍使用 `src/ui/a11y_web.rs` 的视觉隐藏 ARIA 树，只镜像 pane 与标签页结构。
 
 ## Agent runtime、通知、文件树与 Markdown
 
-- **Agent runtime**：独立的 [`ziel-agent-core`](crates/ziel-agent-core/README.md) 用 [`rig`](https://github.com/0xplaygrounds/rig) 驱动流式生成，原生和浏览器 Rust 宿主可直接依赖它。宿主提供端点、消息、异步工具和执行器；内核管理流、工具回合、提交边界以及取消信号，不依赖 Ziel 界面或存储。`src/agent_runtime.rs` 将内核接入 Ziel 的任务调度、附件回退、分屏和事件流。模型目录、`Book`、JSONL 和压缩仍由 Ziel 管理。编排借鉴了 Pi 的独立内核、Emdash 的任务与宿主隔离，以及 Hermes 的上下文指令和模型分工；本功能不需要外部 CLI 或常驻服务。
-- **AI pane 感知与控制**：与已配置的真实模型对话时，模型可用 `harness_pane` 工具列出每个物理 pane 的位置、标签页和焦点，读取可见内容，或打开／关闭／切换视图／聚焦／移动标签页。请求经 `src/pane_control.rs` 的统一队列交给 UI 线程执行，原生与 Web 共用同一内核和 `pane-control` 内置 skill；主对话标签页是锚点，不能新增第二个、关闭、替换或移动。浏览器没有本机文件系统和本地终端，相应视图会明确提示不可用；远程终端、适配器与指南仍可控制。
+- **Agent runtime**：独立的 [`ziel-agent-core`](crates/ziel-agent-core/README.md) 用 [`rig`](https://github.com/0xplaygrounds/rig) 驱动流式生成，原生和浏览器 Rust 宿主可直接依赖它。宿主提供端点、消息、异步工具和执行器；内核管理流、工具回合、提交边界以及取消信号，不依赖 Ziel 界面或存储。`src/agent/runtime.rs` 将内核接入 Ziel 的任务调度、附件回退、分屏和事件流。模型目录、`Book`、JSONL 和压缩仍由 Ziel 管理。编排借鉴了 Pi 的独立内核、Emdash 的任务与宿主隔离，以及 Hermes 的上下文指令和模型分工；本功能不需要外部 CLI 或常驻服务。
+- **AI pane 感知与控制**：与已配置的真实模型对话时，模型可用 `harness_pane` 工具列出每个物理 pane 的位置、标签页和焦点，读取可见内容，或打开／关闭／切换视图／聚焦／移动标签页。请求经 `src/dock/pane_control.rs` 的统一队列交给 UI 线程执行，原生与 Web 共用同一内核和 `pane-control` 内置 skill；主对话标签页是锚点，不能新增第二个、关闭、替换或移动。浏览器没有本机文件系统和本地终端，相应视图会明确提示不可用；远程终端、适配器与指南仍可控制。
 - **Native 工作区工具**：命名工作区会话在原生构建按权限档位获得 `read_file`、`glob`、`grep`、`write_file`、`apply_patch` 与 `shell`：计划只读，接受编辑可写文件，自动/完全控制额外允许本机 shell。所有文件路径必须是工作区相对路径，拒绝绝对路径、`..` 和符号链接逃逸；shell 以工作区为 cwd，输出按 64 KiB/流截断，超时后杀掉整个进程组。它不沙箱，继承应用用户权限，输入栏的权限菜单会明确提示。能力在发送时快照；Chat 会话、重生成和浏览器不获得这些工具。
 - **桌面操作（agent-desktop，原生可选）**：在「更多 → 桌面」显式启用后，原生构建会把外部 [`agent-desktop`](https://github.com/vercel-labs/agent-desktop) CLI 注册为模型工具；可执行文件留空时从 `PATH` 查找。工具每次只运行一个白名单命令（快照、查找、读取、点击、输入、按键等），直接执行二进制而不经过 shell，参数、输出与总时长都有上限；`sandbox`、`batch`、`session`、`trace`、`mcp`、`skills`、`open-system-surface` 与按住键/鼠标的 daemon 命令被排除。启用后模型可读取窗口内容与截图，并点击、输入、启动或关闭应用；设置页会明确警告并默认关闭。配置保存在 TOML `[desktop]`；浏览器版无本机进程能力，显示不可用提示且不注册该工具。
 - **文件夹选择**：原生创建命名工作区时可用 `rfd` 选择本机目录（worker 线程，不阻塞 egui）；浏览器没有本机路径能力，会明确提示而不假装成功。
 - **通知**：状态与后台完成消息通过 [`egui-notify`](https://github.com/ItsEthra/egui-notify) 显示在窗口右下角。旧通知在下、新通知向上堆叠，关闭一条后上方通知下移；主视图底部不再有通知条。截图/对话图保存后的「打开所在目录」链接保留在输入区预留行内，不挤动输入框或分屏。
-- **文件树**：文件树视图用 [`egui_ltreeview`](https://github.com/LennysLounge/egui_ltreeview) 构建真实层级，首次打开时按需完整扫描一次工作区。标题行右侧提供「全部展开」「全部折叠」按钮，对每个目录立即生效；默认状态（全部展开／全部折叠）在「更多 → 文件树」设置，保存在 `Book.file_tree_default`，默认全部折叠。扫描由 `src/file_tree.rs` 独立完成：先收集整层再递归、目录优先且不区分大小写排序、跳过 `.git`/`target`/`node_modules` 等重目录、不跟随符号链接；它不复用 AI 上下文那份带路径预算的索引，因此大目录不会挤掉后续兄弟目录。右键文件打开应用统一纸色描边菜单；`.md`/`.markdown` 文件在 Markdown 视图中打开，其他文本文件在编辑器中打开：已在其他 tab 则聚焦，否则优先向右分割，空间不足再向下/向上，仍不足则加入当前 pane。文件读取上限 512 KiB，并校验规范化路径仍在工作区内；Web 无本机文件能力，显示明确占位。
+- **文件树**：文件树视图用 [`egui_ltreeview`](https://github.com/LennysLounge/egui_ltreeview) 构建真实层级，首次打开时按需完整扫描一次工作区。标题行右侧提供「全部展开」「全部折叠」按钮，对每个目录立即生效；默认状态（全部展开／全部折叠）在「更多 → 文件树」设置，保存在 `Book.file_tree_default`，默认全部折叠。扫描由 `src/dock/file_tree.rs` 独立完成：先收集整层再递归、目录优先且不区分大小写排序、跳过 `.git`/`target`/`node_modules` 等重目录、不跟随符号链接；它不复用 AI 上下文那份带路径预算的索引，因此大目录不会挤掉后续兄弟目录。右键文件打开应用统一纸色描边菜单；`.md`/`.markdown` 文件在 Markdown 视图中打开，其他文本文件在编辑器中打开：已在其他 tab 则聚焦，否则优先向右分割，空间不足再向下/向上，仍不足则加入当前 pane。文件读取上限 512 KiB，并校验规范化路径仍在工作区内；Web 无本机文件能力，显示明确占位。
 - **Markdown**：AI 回复和 Markdown 文件都用 [`egui_commonmark`](https://github.com/lampsitter/egui_commonmark) 渲染标题、列表、代码块、引用和链接，并套用应用舒展字号；编辑模式仍显示原始文本输入框。流式回复在 token 到达后按帧重绘：已闭合的段落、列表、表格和代码块立即按结构显示，尚未闭合的围栏代码块、Mermaid 图和 `$$` 公式先显示本地化的生成占位，闭合后再整块出现，不会把围栏源码闪给用户。数学公式支持 `$...$` 行内与 `$$...$$` 独立居中，由 `pulldown-latex` → `formulary` → `skrifa` → `tiny-skia` 在本地排版并缓存；解析失败时回退原文并在悬停提示中给出原因。MathML 会修补 `pulldown-latex` 的上游缺陷（裸 `<`、`&nbsp;`，以及 `\Big` 系列生成的属性间缺失空格，例如 `stretchy="true"minsize=...`）。公式字体是随包分发的 STIX Two Math（SIL OFL 1.1，许可证见 `assets/fonts/STIX-Two-OFL.txt`）。
 - **公式与图表划选**：公式和 Mermaid 图仍是光栅纹理，但会叠加透明可选文本层。按住左键可从周围 Markdown 文本连续拖入公式或图中标签，选择高亮与普通文本一致；跨行拖动时，位于选区中间的公式（即使指针采样点从未落入其矩形）按整块选中并逐字形高亮。复制公式得到带定界符的 LaTeX 源码（`$...$` / `$$...$$`），复制图表得到可见标签文本。该选择层不改变图内文字的外观，也不依赖浏览器 DOM。Mermaid 的旋转标签（如部分饼图）按未旋转锚点提供选择；仅光标经过的标签会进入选区。
 - **代码块与高亮**：围栏代码块由 Ziel 自绘，顶部显示语言和复制按钮；配色来自 `更多 → 代码块` 中**独立于应用主题**的代码块主题（底色、边框、选区、关键字/函数/类型/变量/字符串/数字/注释/运算符/装饰器），切换应用主题不会改动它，反之亦然。高亮完全在进程内完成：内置 Rust/Python/Bash 词法分析器按关键字、函数、类型、变量、字符串、数字、注释、运算符和装饰器着色，结果按语言与代码内容做有界缓存，不启动语言服务器、不创建常驻子进程，也不增加后台线程。其他语言保持代码块主题的正文色。缩进在列表项内的围栏仍留在 Markdown 流中，以保持列表结构，并沿用代码块主题的底色和边框。
 - **编辑器**：文件树中除 Markdown 外的文本文件会在可编辑的代码/文本视图中打开，像 Markdown 一样自动分屏并复用已有 tab。编辑器提供行号、语法高亮与保存（按钮或 Ctrl+S），配色复用「更多 → 代码块」的独立代码块主题，高亮复用内置词法器（Rust/Python/Bash），不启动 LSP。长行显示在「更多 → 编辑器」选择：软换行按编辑区宽度折行（折出的续行不编号），或优先整行保持逻辑行完整并水平滚动；行号始终对齐真实逻辑行开头。自动补全是本地的：语言关键字与文档中已出现的标识符，只在输入时出现，点击或移动光标不会弹出，输入至少两个标识符字符后显示候选，↑/↓ 选择、Tab/Enter 接受、Esc 关闭。原生读取/写入 UTF-8 文本（上限 512 KiB，二进制文件拒绝），Web 无本机文件系统时显示明确的不可用提示。
 - **联网提供方**：「更多 → 联网」管理 Web 搜索与网页抓取提供方，可增删改、填写端点与 API 密钥、用内置编辑器打开 Rhai 适配脚本，并用「测试」执行一次真实请求。适配脚本只负责构建 HTTP 请求与解析响应（`request(ctx)` / `parse(ctx, response)`），网络由 Ziel 执行：原生用后台工作线程 + ureq，Web 用浏览器 Fetch（端点需允许 CORS）。内置 Tavily、Serper、DuckDuckGo Instant Answer 搜索脚本，以及 Tavily Extract 和通用 HTML 转文本抓取脚本；脚本保存在 `Book.web_providers` 中，原生写入统一配置文件，Web 仅在当前标签页暂存。
-- **快捷键**：集中在 `src/keymap.rs`，精确匹配修饰键并在每帧绘制前消费按键事件。默认包含 Ctrl+B（侧栏）、Ctrl+Comma（更多）、Ctrl+N / Ctrl+Shift+N（新会话/工作区）、Ctrl+W（关 pane）、Ctrl+Shift+方向键（分屏）、Ctrl+Shift+T/E/D/U（终端/文件树/Diff/用量）、Ctrl+Shift+M（聚焦输入框）和 F1（快捷键一览）。绑定持久化到 `Book.keybindings`，可在「更多 → 快捷键」的表格中查看、重绑、恢复默认并提示冲突。
+- **快捷键**：集中在 `src/ui/keymap.rs`，精确匹配修饰键并在每帧绘制前消费按键事件。默认包含 Ctrl+B（侧栏）、Ctrl+Comma（更多）、Ctrl+N / Ctrl+Shift+N（新会话/工作区）、Ctrl+W（关 pane）、Ctrl+Shift+方向键（分屏）、Ctrl+Shift+T/E/D/U（终端/文件树/Diff/用量）、Ctrl+Shift+M（聚焦输入框）和 F1（快捷键一览）。绑定持久化到 `Book.keybindings`，可在「更多 → 快捷键」的表格中查看、重绑、恢复默认并提示冲突。
+
+## 第三方项目与许可
+
+Ziel 直接使用以下开源项目（同一项目提供多种许可时，Ziel 依赖其中的宽松分支）。完整的传递依赖、版本、版权声明、NOTICE 与许可证全文见 [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md) 和 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)，标准许可证文本位于 [`licenses/`](licenses/)。
+
+- **MIT OR Apache-2.0**：`arboard`、`base64`、`chrono`、`eframe`、`egui`、`egui_commonmark`、`egui_xterm`、`ewebsock`、`formulary`、`futures`、`glob`、`image`、`js-sys`、`libc`、`log`、`regex`、`rhai`、`roxmltree`、`serde`、`serde_json`、`skrifa`、`toml`、`tungstenite`（dev）、`ureq`、`url`、`wasm-bindgen`、`wasm-bindgen-futures`、`wasm-bindgen-test`（dev）、`web-sys`
+- **MIT**：`cfb`、`egui-notify`、`egui_dock`、`egui_ltreeview`、`mermaid-svg`、`pdf-extract`、`pulldown-cmark`、`pulldown-latex`、`rfd`、`zip`
+- **Apache-2.0 OR MIT**：`futures-lite`、`hayro`、`resvg`
+- **BSD-3-Clause**：`tiny-skia`
+- **MIT AND ISC**：`lucide-static-svg`（Lucide 图标为 ISC，crate 代码为 MIT）
+- **Unlicense/MIT**：`walkdir`
+- **字体**：STIX Two Math（SIL OFL 1.1，`assets/fonts/STIX-Two-OFL.txt`）、Tektur（SIL OFL 1.1，`assets/Tektur-OFL.txt`）
+- **egui 默认字体**：`epaint_default_fonts` 中包含的字体分别遵循 SIL OFL 1.1、Ubuntu Font Licence 1.0 与 MIT；文本见 `licenses/`
+
+`ziel-agent-core` 是本仓库的 workspace crate；其依赖（包括 `rig` 及传递依赖）同样列入完整清单。`vendor/` 下的 `egui-notify`、`egui_commonmark` 与 `egui_commonmark_backend` 是带本地补丁的上游副本，原始许可证文件保留在各自目录。
+
+感谢 egui/eframe 社区，以及 `egui_dock`、`egui_commonmark`、`egui_xterm`、`egui_ltreeview`、`egui-notify`、`rig`、`rhai`、`resvg`、`skrifa`、`tiny-skia`、`pulldown-cmark`、`pulldown-latex`、`formulary`、`mermaid-svg`、`lucide-static-svg`、`hayro`、`pdf-extract` 和所有传递依赖的作者。没有这些开源项目，Ziel 无法以现在的形式存在。
 
 ## 双目标验证
 
