@@ -1,7 +1,7 @@
-mod agent_runtime;
-mod ai_config;
+mod agent;
 mod app;
 
+pub(crate) use agent::{ai_config, desktop, runtime as agent_runtime, skills};
 pub(crate) use app::files::{
     expose_file_tree_rows, is_markdown, read_markdown, set_all_open, show_file_tree,
 };
@@ -39,9 +39,9 @@ pub(crate) use ui::{
     a11y, clipboard, icons, image_output, keymap, marker_rail, queue_ui, sidebar_motion,
     text_overlay, theme, widgets,
 };
+pub(crate) use workspace::{context as workspace_context, tools as workspace_tools};
 mod chat;
 mod config;
-mod desktop;
 mod dock;
 mod i18n;
 mod integrations;
@@ -50,10 +50,8 @@ mod render;
 
 mod session_ui;
 mod sessions;
-mod skills;
 mod ui;
-mod workspace_context;
-mod workspace_tools;
+mod workspace;
 
 use std::path::PathBuf;
 

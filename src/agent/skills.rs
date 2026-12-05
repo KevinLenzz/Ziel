@@ -96,7 +96,7 @@ struct ReadArgs {
     name: String,
 }
 
-pub(super) fn tools(
+pub(crate) fn tools(
     find_description: String,
     read_description: String,
     prompts: Prompts,

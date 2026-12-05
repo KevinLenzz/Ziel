@@ -2,16 +2,16 @@ use std::path::Path;
 
 /// A bounded local preview. Both fields are untrusted workspace data, not instructions.
 #[derive(Debug)]
-pub(super) struct WorkspaceContext {
+pub(crate) struct WorkspaceContext {
     pub rules: String,
     pub paths: Vec<String>,
 }
 
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
-pub(super) use native::scan;
+pub(crate) use native::scan;
 
 #[cfg(target_arch = "wasm32")]
-pub(super) fn scan(_root: &Path) -> Result<WorkspaceContext, String> {
+pub(crate) fn scan(_root: &Path) -> Result<WorkspaceContext, String> {
     Err("The browser cannot scan local workspace paths. Use the desktop app instead.".into())
 }
 
@@ -19,7 +19,7 @@ pub(super) fn scan(_root: &Path) -> Result<WorkspaceContext, String> {
     target_arch = "wasm32",
     all(target_os = "linux", target_arch = "x86_64")
 )))]
-pub(super) fn scan(_root: &Path) -> Result<WorkspaceContext, String> {
+pub(crate) fn scan(_root: &Path) -> Result<WorkspaceContext, String> {
     Err("Local workspace scanning is only supported on the Linux x86-64 desktop app.".into())
 }
 

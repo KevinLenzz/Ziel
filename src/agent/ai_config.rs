@@ -12,7 +12,7 @@ use crate::{
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub(super) enum Permission {
+pub(crate) enum Permission {
     FullControl,
     #[default]
     ChatOnly,
@@ -22,7 +22,7 @@ pub(super) enum Permission {
 }
 
 impl Permission {
-    pub(super) fn label(self) -> &'static str {
+    pub(crate) fn label(self) -> &'static str {
         match self {
             Self::FullControl => "完全控制",
             Self::ChatOnly => "仅聊天",
@@ -35,7 +35,7 @@ impl Permission {
     /// Cap the requested scope by the parent's scope. Full control is the top and chat-only
     /// is the bottom. The other modes have distinct approval policies: only identical modes
     /// are preserved when neither side is full control; a mismatch falls back to chat-only.
-    pub(super) fn delegated(self, requested: Self) -> Self {
+    pub(crate) fn delegated(self, requested: Self) -> Self {
         match (self, requested) {
             (Self::FullControl, scope) | (scope, Self::FullControl) => scope,
             (parent, child) if parent == child => parent,
@@ -45,14 +45,14 @@ impl Permission {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub(super) struct AiConfig {
-    pub(super) model: ModelKey,
+pub(crate) struct AiConfig {
+    pub(crate) model: ModelKey,
     /// This is a preference, not permission to send a second model request.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(super) review_model: Option<ModelKey>,
-    pub(super) thinking_on: bool,
-    pub(super) web_search_enabled: bool,
-    pub(super) permission: Permission,
+    pub(crate) review_model: Option<ModelKey>,
+    pub(crate) thinking_on: bool,
+    pub(crate) web_search_enabled: bool,
+    pub(crate) permission: Permission,
     thinking_id: Option<String>,
     effort_id: Option<String>,
 }
@@ -72,13 +72,13 @@ impl Default for AiConfig {
 }
 
 impl AiConfig {
-    pub(super) fn is_local_demo(&self) -> bool {
+    pub(crate) fn is_local_demo(&self) -> bool {
         self.model.provider == DEMO_PROVIDER_ID
     }
 
     /// Old books used named fake models. Keep the offline demo behavior, but
     /// remove model names and options that never belonged to a real endpoint.
-    pub(super) fn migrate_demo_model(&mut self) {
+    pub(crate) fn migrate_demo_model(&mut self) {
         if self.is_local_demo() && !self.model.model.is_empty() {
             self.model.model.clear();
             self.thinking_id = None;
@@ -88,7 +88,7 @@ impl AiConfig {
     }
 
     /// Resolve only the saved identity; an absent model must not fall back to another endpoint.
-    pub(super) fn selected_model<'a>(
+    pub(crate) fn selected_model<'a>(
         &self,
         catalog: &'a [ModelDescriptor],
     ) -> Option<&'a ModelDescriptor> {
@@ -96,7 +96,7 @@ impl AiConfig {
     }
 
     /// The saved reviewer is independent of the primary and has no fallback.
-    pub(super) fn selected_review_model<'a>(
+    pub(crate) fn selected_review_model<'a>(
         &self,
         catalog: &'a [ModelDescriptor],
     ) -> Option<&'a ModelDescriptor> {
@@ -104,7 +104,7 @@ impl AiConfig {
         catalog.iter().find(|model| &model.key == key)
     }
 
-    pub(super) fn thinking_levels<'a>(
+    pub(crate) fn thinking_levels<'a>(
         &self,
         catalog: &'a [ModelDescriptor],
     ) -> Option<&'a [ModelOption]> {
@@ -115,18 +115,18 @@ impl AiConfig {
     }
 
     /// The saved ID, which may no longer be advertised after a catalog refresh.
-    pub(super) fn thinking_level(&self) -> Option<&str> {
+    pub(crate) fn thinking_level(&self) -> Option<&str> {
         self.thinking_id.as_deref()
     }
 
     /// The saved ID, which may no longer be advertised after a catalog refresh.
-    pub(super) fn effort_level(&self) -> Option<&str> {
+    pub(crate) fn effort_level(&self) -> Option<&str> {
         self.effort_id.as_deref()
     }
 
     /// Keep a still-valid ID even if options were reordered. Otherwise use the first advertised
     /// option, or clear the selection when the new model advertises no options.
-    pub(super) fn select_model(&mut self, model: &ModelDescriptor) {
+    pub(crate) fn select_model(&mut self, model: &ModelDescriptor) {
         self.model.clone_from(&model.key);
         self.thinking_id = compatible_option(
             self.thinking_id.take(),
@@ -172,7 +172,7 @@ fn vendor_groups(catalog: &[ModelDescriptor]) -> Vec<(&str, Vec<&ModelDescriptor
 }
 
 /// Hover submenu: bold vendor headings, each followed by its models in catalog order.
-pub(super) fn model_submenu(
+pub(crate) fn model_submenu(
     ui: &mut egui::Ui,
     config: &mut AiConfig,
     catalog: &[ModelDescriptor],
@@ -210,7 +210,7 @@ pub(super) fn model_submenu(
 }
 
 /// Hover submenu: the selected model's own thinking and effort options.
-pub(super) fn thinking_submenu(
+pub(crate) fn thinking_submenu(
     ui: &mut egui::Ui,
     config: &mut AiConfig,
     catalog: &[ModelDescriptor],
@@ -273,7 +273,7 @@ fn option_menu<'a>(
     .inner
 }
 
-pub(super) fn permission_submenu(ui: &mut egui::Ui, config: &mut AiConfig, lang: Lang) {
+pub(crate) fn permission_submenu(ui: &mut egui::Ui, config: &mut AiConfig, lang: Lang) {
     for permission in [
         Permission::ChatOnly,
         Permission::Plan,
