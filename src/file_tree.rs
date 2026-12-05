@@ -43,6 +43,31 @@ pub(crate) struct FileNode {
     pub(crate) children: Vec<FileNode>,
 }
 
+/// Heavy tool, build and VCS directories that neither the Files tree nor the
+/// native workspace tools should traverse. Keeping one list prevents glob/grep
+/// from disagreeing with what the tree shows.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) const EXCLUDED_DIRS: &[&str] = &[
+    ".git",
+    ".hg",
+    ".svn",
+    "__pycache__",
+    "_build",
+    "bower_components",
+    "build",
+    "coverage",
+    "dist",
+    "node_modules",
+    "obj",
+    "out",
+    "target",
+    "third_party",
+    "third-party",
+    "vendor",
+    "venv",
+    ".venv",
+];
+
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 pub(crate) use native::scan;
 
@@ -61,7 +86,7 @@ pub(crate) fn scan(_root: &Path) -> Result<FileNode, String> {
 
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 mod native {
-    use super::{FileNode, Path};
+    use super::{EXCLUDED_DIRS, FileNode, Path};
     use std::fs;
 
     /// Generous cap for a UI tree. Entries at one level are all collected
@@ -70,26 +95,6 @@ mod native {
     const MAX_ENTRIES: usize = 50_000;
     const MAX_LEVEL_ENTRIES: usize = 20_000;
     const MAX_DEPTH: usize = 64;
-    const EXCLUDED_DIRS: &[&str] = &[
-        ".git",
-        ".hg",
-        ".svn",
-        "__pycache__",
-        "_build",
-        "bower_components",
-        "build",
-        "coverage",
-        "dist",
-        "node_modules",
-        "obj",
-        "out",
-        "target",
-        "third_party",
-        "third-party",
-        "vendor",
-        "venv",
-        ".venv",
-    ];
 
     pub(crate) fn scan(root: &Path) -> Result<FileNode, String> {
         scan_with_budget(root, MAX_ENTRIES)

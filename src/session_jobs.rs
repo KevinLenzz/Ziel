@@ -64,6 +64,9 @@ pub(super) struct SendPlan {
     /// Present only when the native `agent-desktop` bridge is enabled and
     /// resolvable. The wasm build always leaves this `None`.
     pub desktop: Option<crate::desktop::DesktopAccess>,
+    /// Native-only workspace tools, captured with the permission tier that was
+    /// active when the user sent the message. The wasm build leaves this `None`.
+    pub workspace: Option<crate::workspace_tools::Access>,
     /// Captured on authorization; later settings changes do not change a queued send.
     pub runtime: RuntimeOptions,
 }
@@ -184,6 +187,7 @@ impl Jobs {
                 attachments,
                 pane_control,
                 desktop,
+                workspace,
                 runtime,
             } = plan;
             let (base_url, api_key) = endpoint.rig_parts();
@@ -205,6 +209,7 @@ impl Jobs {
                     attachments,
                     pane_control,
                     desktop,
+                    workspace,
                 }
                 .with_runtime(runtime),
                 task,
@@ -620,6 +625,7 @@ mod tests {
                 attachments: RunAttachments::default(),
                 pane_control: None,
                 desktop: None,
+                workspace: None,
                 runtime: RuntimeOptions::default(),
             },
             || {},
@@ -650,6 +656,7 @@ mod tests {
                 attachments: RunAttachments::default(),
                 pane_control: None,
                 desktop: None,
+                workspace: None,
                 runtime: RuntimeOptions::default(),
             },
             wake,
@@ -719,6 +726,7 @@ mod tests {
                 attachments: RunAttachments::default(),
                 pane_control: None,
                 desktop: None,
+                workspace: None,
                 runtime: RuntimeOptions {
                     prompts: RunPrompts {
                         tool_retry_hint: "snapshot".into(),

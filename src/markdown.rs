@@ -580,6 +580,77 @@ mod tests {
 
     #[cfg_attr(not(target_arch = "wasm32"), test)]
     #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    fn selecting_markdown_does_not_copy_layout_whitespace() {
+        let ctx = egui::Context::default();
+        let mut cache = egui_commonmark::CommonMarkCache::default();
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900., 700.));
+        let source = "第一段第一行\n第一段第二行\n\n- 第一项\n  - 子项\n- 第二项\n\n最后一段";
+        let mut render = |events: Vec<egui::Event>| {
+            let mut output = ctx.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(screen),
+                    events,
+                    ..Default::default()
+                },
+                |ui| {
+                    egui_commonmark::CommonMarkViewer::new().show(ui, &mut cache, source);
+                },
+            );
+            output.textures_delta.clear();
+            output
+        };
+        let first = render(Vec::new());
+        let rects: Vec<egui::Rect> = first
+            .shapes
+            .iter()
+            .filter_map(|clipped| match &clipped.shape {
+                egui::Shape::Text(text) if !text.galley.text().trim().is_empty() => {
+                    Some(text.visual_bounding_rect())
+                }
+                _ => None,
+            })
+            .collect();
+        let start = rects.first().expect("markdown text is painted").left_top();
+        let end = rects
+            .last()
+            .expect("markdown text is painted")
+            .right_bottom();
+        let press = |pos, pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        render(vec![egui::Event::PointerMoved(start)]);
+        render(vec![press(start, true)]);
+        render(vec![egui::Event::PointerMoved(end)]);
+        render(vec![press(end, false)]);
+        let copied = render(vec![egui::Event::Copy]);
+        let text = copied
+            .platform_output
+            .commands
+            .iter()
+            .find_map(|command| match command {
+                egui::OutputCommand::CopyText(text) => Some(text.clone()),
+                _ => None,
+            })
+            .expect("dragging across Markdown copies the selection");
+        assert!(
+            !text
+                .lines()
+                .any(|line| line.starts_with(' ') || line.ends_with(' ')),
+            "selection copied layout whitespace: {text:?}"
+        );
+        assert!(
+            !text.contains("\n\n\n"),
+            "selection copied extra layout newlines: {text:?}"
+        );
+        assert!(text.contains("第一段第一行"), "{text:?}");
+        assert!(text.contains("最后一段"), "{text:?}");
+    }
+
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
     fn math_callback_receives_inline_and_display_but_not_code() {
         let ctx = egui::Context::default();
         let calls = Rc::new(RefCell::new(Vec::<bool>::new()));

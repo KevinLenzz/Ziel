@@ -300,6 +300,8 @@ pub(crate) enum Key {
     VoiceInterrupted,
     ConfigWebSearch,
     ConfigWebSearchHint,
+    ConfigWorkspaceToolsHint,
+    ConfigWorkspaceToolsUnavailable,
     ConfigOn,
     ConfigOff,
     MarkdownReadFailed,
@@ -1237,6 +1239,18 @@ pub(crate) fn t(lang: Lang, key: Key) -> &'static str {
         }
         (ConfigWebSearchHint, En) => {
             "Expose a web_search tool to the model (the model must support tool calls); it calls a provider from More → Web when it needs external facts"
+        }
+        (ConfigWorkspaceToolsHint, Zh) => {
+            "计划：只读文件工具；接受编辑：可写文件；自动/完全控制：额外允许本机 shell（未沙箱，继承应用权限）"
+        }
+        (ConfigWorkspaceToolsHint, En) => {
+            "Plan: read-only file tools; Accept edits: file writes; Auto/Full control: also native shell (not sandboxed; inherits app permissions)"
+        }
+        (ConfigWorkspaceToolsUnavailable, Zh) => {
+            "浏览器版不提供本机 shell 或文件工具；请使用桌面版。"
+        }
+        (ConfigWorkspaceToolsUnavailable, En) => {
+            "The browser build has no local shell or file tools; use the desktop app."
         }
         (ConfigOn, Zh) => "开",
         (ConfigOn, En) => "On",

@@ -21,15 +21,18 @@ dependencies = [
  "formulary",
  "futures",
  "futures-lite",
+ "glob",
  "hayro",
  "image",
  "js-sys",
+ "libc",
  "log",
  "lucide-static-svg",
  "mermaid-svg",
  "pdf-extract",
  "pulldown-cmark",
  "pulldown-latex",
+ "regex",
  "resvg",
  "rfd",
  "rhai",
@@ -42,6 +45,7 @@ dependencies = [
  "tungstenite 0.24.0",
  "ureq 3.5.2",
  "url",
+ "walkdir",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "wasm-bindgen-test",
@@ -2801,8 +2805,6 @@ dependencies = [
 [[package]]
 name = "egui_commonmark"
 version = "0.26.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "00ca4b3dcc0ad039593452f7fbb46684246bf30d1920f8e7f06ee3b410ec1d9b"
 dependencies = [
  "egui",
  "egui_commonmark_backend",
@@ -2813,8 +2815,6 @@ dependencies = [
 [[package]]
 name = "egui_commonmark_backend"
 version = "0.26.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c7ea83d05053e960b4756c0d550ca9ad23632e3d2e811f7822eb9b6b76dcd02f"
 dependencies = [
  "egui",
  "egui_extras",

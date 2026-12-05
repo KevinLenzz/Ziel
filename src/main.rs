@@ -61,6 +61,7 @@ mod widgets;
 #[cfg(not(target_arch = "wasm32"))]
 mod window_controls;
 mod workspace_context;
+mod workspace_tools;
 
 use std::path::PathBuf;
 
@@ -7685,9 +7686,20 @@ mod layout_tests {
         for label in ["OpenAI", "Anthropic", "GPT-5.2", "Claude Opus 4.5"] {
             assert!(has(&models, label), "model submenu missing {label}");
         }
-        let perms = open("权限", ai_config::permission_submenu);
+        let perms = open("权限", |ui, config| {
+            ai_config::permission_submenu(ui, config, i18n::Lang::Zh)
+        });
         assert!(has(&perms, "完全控制"));
         assert!(has(&perms, "仅聊天"));
+        let hint = if cfg!(target_arch = "wasm32") {
+            "浏览器版不提供本机 shell 或文件工具"
+        } else {
+            "计划：只读文件工具"
+        };
+        assert!(
+            perms.iter().any(|text| text.contains(hint)),
+            "permission hint missing: {perms:?}"
+        );
         let thinking = open("思考强度", |ui, config| {
             let catalog = provider::test_catalog();
             config.select_model(&catalog[0]);

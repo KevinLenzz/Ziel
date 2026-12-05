@@ -13,7 +13,7 @@ use crate::{
     i18n::{self, Key},
     prompts::Prompt,
     roomy_style,
-    widgets::{button_row_height, labeled_row},
+    widgets::{labeled_row_with_column, widest_label},
 };
 
 impl Harness {
@@ -24,13 +24,15 @@ impl Harness {
                 roomy_style(ui.style_mut(), art.scale);
                 ui.heading(i18n::t(lang, Key::TabPrompts));
                 ui.weak(i18n::t(lang, Key::PromptEditorSettingsHint));
-                let height = button_row_height(ui);
+                // One column for every prompt title, so the edit buttons line
+                // up instead of following each title's length.
+                let column = widest_label(ui, Prompt::ALL.iter().map(|prompt| prompt.title(lang)))
+                    + ui.spacing().item_spacing.x;
                 let mut selected = None;
                 for &prompt in Prompt::ALL {
                     let edit = ui
                         .push_id(prompt.id(), |ui| {
-                            labeled_row(ui, height, |ui| {
-                                ui.label(prompt.title(lang));
+                            labeled_row_with_column(ui, prompt.title(lang), column, |ui, _| {
                                 ui.button(i18n::t(lang, Key::PromptEditorEdit))
                             })
                         })

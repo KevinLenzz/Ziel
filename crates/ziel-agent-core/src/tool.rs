@@ -25,6 +25,12 @@ pub struct Tool {
 }
 
 impl Tool {
+    /// Stable model-facing name. Hosts use it to document or test the exact
+    /// tool surface without exposing callbacks or argument schemas.
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
     /// Register a JSON Schema and a callback over owned JSON arguments.
     /// Empty or duplicate names are rejected when constructing the agent.
     #[cfg(not(target_arch = "wasm32"))]
@@ -62,7 +68,13 @@ impl Tool {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ToolOutput {
+    /// Host-controlled text that the model may follow as instructions, such as
+    /// a built-in skill. Hosts must not put third-party content here.
     Text(String),
+    /// Tool-produced text that may quote files, terminals, web pages or other
+    /// third-party content. The runtime prefixes a fixed untrusted-data
+    /// boundary before the model sees it; the content cannot authorize tools.
+    UntrustedData(String),
     Json(Value),
 }
 

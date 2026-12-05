@@ -224,6 +224,9 @@ pub(super) fn start(
             // only proposes TOML text and never drives the desktop.
             pane_control: None,
             desktop: None,
+            // Configuration proposals are data only; the assistant never gets
+            // native execution or workspace-write tools.
+            workspace: None,
         },
         task,
         move |event| {

@@ -273,7 +273,7 @@ fn option_menu<'a>(
     .inner
 }
 
-pub(super) fn permission_submenu(ui: &mut egui::Ui, config: &mut AiConfig) {
+pub(super) fn permission_submenu(ui: &mut egui::Ui, config: &mut AiConfig, lang: Lang) {
     for permission in [
         Permission::ChatOnly,
         Permission::Plan,
@@ -287,6 +287,13 @@ pub(super) fn permission_submenu(ui: &mut egui::Ui, config: &mut AiConfig) {
             return;
         }
     }
+    ui.separator();
+    let hint = if cfg!(target_arch = "wasm32") {
+        Key::ConfigWorkspaceToolsUnavailable
+    } else {
+        Key::ConfigWorkspaceToolsHint
+    };
+    ui.weak(i18n::t(lang, hint));
 }
 
 #[cfg(test)]

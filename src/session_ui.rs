@@ -905,7 +905,9 @@ impl Harness {
             {
                 config.thinking_on = !config.thinking_on;
             }
-            ui.menu_button("权限", |ui| ai_config::permission_submenu(ui, config));
+            ui.menu_button("权限", |ui| {
+                ai_config::permission_submenu(ui, config, lang)
+            });
             let search = i18n::t(
                 lang,
                 if config.web_search_enabled {
@@ -1320,6 +1322,7 @@ impl Harness {
         ctx: &egui::Context,
     ) -> Result<(), String> {
         let session = &self.book.sessions[index];
+        let permission = session.config.permission;
         if self.controls.jobs.is_active(id) {
             return Err("此分支仍有请求在运行或排队".into());
         }
@@ -1360,6 +1363,7 @@ impl Harness {
         )?;
         let identity = (!is_demo).then(|| format!("{model_label}运行在一款名叫Ziel的harness"));
         let root = self.workspace_root(index);
+        let workspace_root = root.clone();
         // Only native sessions with an explicitly configured directory can scan files.
         if session_worktree::available()
             && endpoint.is_some()
@@ -1440,6 +1444,13 @@ impl Harness {
             prompts: self.book.prompts.runtime(),
             review,
         };
+        // Snapshot the native workspace capability with the permission tier
+        // that was active at send time. Chat sessions have no root; wasm has no
+        // local filesystem; regenerations must not gain new side effects.
+        let workspace = (!is_demo && regenerates.is_none() && session_worktree::available())
+            .then_some(workspace_root)
+            .flatten()
+            .and_then(|root| crate::workspace_tools::Access::new(root, permission));
         let ctx = ctx.clone();
         self.controls.jobs.submit(
             id,
@@ -1460,6 +1471,7 @@ impl Harness {
                 desktop: (!is_demo && regenerates.is_none())
                     .then(|| crate::desktop::access(&self.book.desktop))
                     .flatten(),
+                workspace,
                 runtime,
             },
             move || ctx.request_repaint(),
@@ -2171,22 +2183,26 @@ impl Harness {
                         egui::ScrollArea::vertical()
                             .id_salt("more-scroll")
                             .auto_shrink([false, false])
-                            .show(ui, |ui| match self.controls.tab {
-                                Tab::Memory => self.memory_tab(ui),
-                                Tab::Models => self.models_tab(ui, art.scale),
-                                Tab::Code => self.code_tab(ui, art),
-                                Tab::Editor => self.editor_tab(ui),
-                                Tab::Web => self.web_tab(ui),
-                                Tab::Voice => self.voice_tab(ui),
-                                Tab::Images => self.images_tab(ui, art.scale),
-                                Tab::Docs => self.docs_tab(ui, art.scale),
-                                Tab::Desktop => self.desktop_tab(ui, art.scale),
-                                Tab::FileTree => self.files_tab(ui),
-                                Tab::Archive => self.archive_tab(ui),
-                                Tab::Shortcuts => self.shortcuts_tab(ui, art.scale),
-                                Tab::Prompts => self.show_prompt_settings(ui, art),
-                                Tab::Orchestration => self.orchestration_tab(ui),
-                                Tab::Config => self.config_tab(ui, art.scale),
+                            .show(ui, |ui| {
+                                crate::widgets::settings_page(ui, art.scale, |ui| {
+                                    match self.controls.tab {
+                                        Tab::Memory => self.memory_tab(ui),
+                                        Tab::Models => self.models_tab(ui, art.scale),
+                                        Tab::Code => self.code_tab(ui, art),
+                                        Tab::Editor => self.editor_tab(ui),
+                                        Tab::Web => self.web_tab(ui),
+                                        Tab::Voice => self.voice_tab(ui),
+                                        Tab::Images => self.images_tab(ui, art.scale),
+                                        Tab::Docs => self.docs_tab(ui, art.scale),
+                                        Tab::Desktop => self.desktop_tab(ui, art.scale),
+                                        Tab::FileTree => self.files_tab(ui),
+                                        Tab::Archive => self.archive_tab(ui),
+                                        Tab::Shortcuts => self.shortcuts_tab(ui, art.scale),
+                                        Tab::Prompts => self.show_prompt_settings(ui, art),
+                                        Tab::Orchestration => self.orchestration_tab(ui),
+                                        Tab::Config => self.config_tab(ui, art.scale),
+                                    }
+                                })
                             });
                     });
                 });
@@ -2345,7 +2361,7 @@ impl Harness {
         let mut edit = None;
         for provider in &mut self.book.image_providers {
             ui.push_id(("image-provider", provider.id), |ui| {
-                ui.group(|ui| {
+                crate::widgets::settings_card(ui, |ui| {
                     let row_height = button_row_height(ui);
                     labeled_row(ui, row_height, |ui| {
                         if ui
@@ -2470,7 +2486,7 @@ impl Harness {
         let mut edit = None;
         for provider in &mut self.book.doc_providers {
             ui.push_id(("doc-provider", provider.id), |ui| {
-                ui.group(|ui| {
+                crate::widgets::settings_card(ui, |ui| {
                     let row_height = button_row_height(ui);
                     labeled_row(ui, row_height, |ui| {
                         if ui
@@ -2625,7 +2641,7 @@ impl Harness {
                 .iter_mut()
                 .filter(|provider| provider.kind == kind)
             {
-                ui.group(|ui| {
+                crate::widgets::settings_card(ui, |ui| {
                     labeled_row(ui, button_row_height(ui), |ui| {
                         let name = ui.add(
                             egui::TextEdit::singleline(&mut provider.name).desired_width(180.),
@@ -2793,7 +2809,7 @@ impl Harness {
         let mut remove = None;
         let mut test_request = None;
         for provider in self.book.voice_providers.iter_mut() {
-            ui.group(|ui| {
+            crate::widgets::settings_card(ui, |ui| {
                 labeled_row(ui, button_row_height(ui), |ui| {
                     let name =
                         ui.add(egui::TextEdit::singleline(&mut provider.name).desired_width(180.));
@@ -3969,56 +3985,58 @@ impl Harness {
         let mut remove = None;
         for (index, provider) in self.book.model_providers.iter_mut().enumerate() {
             ui.push_id(("provider-row", index), |ui| {
-                ui.label(format!("{} {}", i18n::t(lang, Key::Provider), index + 1));
-                let previous_id = provider.endpoint_id();
-                let base_changed =
-                    labeled_input(ui, i18n::t(lang, Key::ModelBaseUrl), |ui, label_id| {
-                        let response = ui.add(
-                            egui::TextEdit::singleline(&mut provider.base).desired_width(360.),
-                        );
-                        let response = response.labelled_by(label_id);
-                        clipboard::edit_menu(&response, scale);
-                        response.changed()
+                crate::widgets::settings_card(ui, |ui| {
+                    ui.strong(format!("{} {}", i18n::t(lang, Key::Provider), index + 1));
+                    let previous_id = provider.endpoint_id();
+                    let base_changed =
+                        labeled_input(ui, i18n::t(lang, Key::ModelBaseUrl), |ui, label_id| {
+                            let response = ui.add(
+                                egui::TextEdit::singleline(&mut provider.base).desired_width(360.),
+                            );
+                            let response = response.labelled_by(label_id);
+                            clipboard::edit_menu(&response, scale);
+                            response.changed()
+                        });
+                    let current_id = if base_changed {
+                        provider.endpoint_id()
+                    } else {
+                        previous_id.clone()
+                    };
+                    if previous_id != current_id {
+                        endpoints_changed = true;
+                        if let Some(id) = previous_id {
+                            // Retyping a destination must not silently transfer its credentials.
+                            provider.api_key.clear();
+                            self.controls.discoveries.remove(&id);
+                        }
+                    }
+                    changed |= base_changed;
+                    changed |=
+                        labeled_input(ui, i18n::t(lang, Key::WebApiSecret), |ui, label_id| {
+                            let response = ui.add_enabled(
+                                current_id.is_some(),
+                                egui::TextEdit::singleline(&mut provider.api_key)
+                                    .password(true)
+                                    .desired_width(360.),
+                            );
+                            let response = response.labelled_by(label_id);
+                            clipboard::edit_menu(&response, scale);
+                            if response.changed()
+                                && let Some(id) = &current_id
+                            {
+                                self.controls.discoveries.remove(id);
+                            }
+                            response.changed()
+                        });
+                    crate::widgets::labeled_actions(ui, |ui| {
+                        if ui.button(i18n::t(lang, Key::ConnectOrUpdate)).clicked() {
+                            connect = Some(index);
+                        }
+                        if ui.button(i18n::t(lang, Key::Remove)).clicked() {
+                            remove = Some(index);
+                        }
                     });
-                let current_id = if base_changed {
-                    provider.endpoint_id()
-                } else {
-                    previous_id.clone()
-                };
-                if previous_id != current_id {
-                    endpoints_changed = true;
-                    if let Some(id) = previous_id {
-                        // Retyping a destination must not silently transfer its credentials.
-                        provider.api_key.clear();
-                        self.controls.discoveries.remove(&id);
-                    }
-                }
-                changed |= base_changed;
-                changed |= labeled_input(ui, i18n::t(lang, Key::WebApiSecret), |ui, label_id| {
-                    let response = ui.add_enabled(
-                        current_id.is_some(),
-                        egui::TextEdit::singleline(&mut provider.api_key)
-                            .password(true)
-                            .desired_width(360.),
-                    );
-                    let response = response.labelled_by(label_id);
-                    clipboard::edit_menu(&response, scale);
-                    if response.changed()
-                        && let Some(id) = &current_id
-                    {
-                        self.controls.discoveries.remove(id);
-                    }
-                    response.changed()
                 });
-                ui.horizontal(|ui| {
-                    if ui.button(i18n::t(lang, Key::ConnectOrUpdate)).clicked() {
-                        connect = Some(index);
-                    }
-                    if ui.button(i18n::t(lang, Key::Remove)).clicked() {
-                        remove = Some(index);
-                    }
-                });
-                ui.separator();
             });
         }
         if ui.button(i18n::t(lang, Key::AddProvider)).clicked() {
@@ -4098,35 +4116,61 @@ impl Harness {
         let mut delete = None;
         if !workspaces.is_empty() {
             ui.heading(i18n::t(lang, Key::ArchiveWorkspaces));
+            let column = crate::widgets::widest_label(
+                ui,
+                workspaces
+                    .iter()
+                    .map(|&workspace| self.book.workspaces[workspace].title.as_str()),
+            ) + ui.spacing().item_spacing.x;
             for &workspace in &workspaces {
                 let count = self.book.deletion_plan_workspace(workspace).len();
-                labeled_row(ui, button_row_height(ui), |ui| {
-                    ui.label(&self.book.workspaces[workspace].title);
-                    ui.weak(i18n::archive_session_count(lang, count));
-                    if ui.button(i18n::t(lang, Key::ArchiveRestore)).clicked() {
-                        restore_workspace = Some(workspace);
-                    }
-                    if delete_button(ui, lang) {
-                        delete = Some(ArchiveDeleteTarget::Workspace(workspace));
-                    }
-                });
+                crate::widgets::labeled_row_with_column(
+                    ui,
+                    &self.book.workspaces[workspace].title,
+                    column,
+                    |ui, _| {
+                        ui.weak(i18n::archive_session_count(lang, count));
+                        if ui.button(i18n::t(lang, Key::ArchiveRestore)).clicked() {
+                            restore_workspace = Some(workspace);
+                        }
+                        if delete_button(ui, lang) {
+                            delete = Some(ArchiveDeleteTarget::Workspace(workspace));
+                        }
+                    },
+                );
             }
             ui.add_space(8.);
         }
         if !nodes.is_empty() {
             ui.heading(i18n::t(lang, Key::ArchiveNodes));
-            for &(workspace, node) in &nodes {
-                let Some(entry) = self.book.node(workspace, Some(node)) else {
-                    continue;
-                };
-                let count = self.book.deletion_plan_node(workspace, node).len();
-                labeled_row(ui, button_row_height(ui), |ui| {
-                    ui.label(&entry.title);
-                    ui.weak(&self.book.workspaces[workspace].title);
+            let rows: Vec<(usize, u64, String, Vec<String>)> = nodes
+                .iter()
+                .filter_map(|&(workspace, node)| {
+                    let entry = self.book.node(workspace, Some(node))?;
+                    let mut chips = vec![self.book.workspaces[workspace].title.clone()];
                     if self.book.workspaces[workspace].archived {
-                        ui.weak(i18n::t(lang, Key::ArchiveWorkspaceArchived));
+                        chips.push(i18n::t(lang, Key::ArchiveWorkspaceArchived).to_owned());
                     }
-                    ui.weak(i18n::archive_session_count(lang, count));
+                    chips.push(i18n::archive_session_count(
+                        lang,
+                        self.book.deletion_plan_node(workspace, node).len(),
+                    ));
+                    Some((workspace, node, entry.title.clone(), chips))
+                })
+                .collect();
+            let column = crate::widgets::widest_label(ui, rows.iter().map(|row| row.2.as_str()))
+                + ui.spacing().item_spacing.x;
+            let chips = crate::widgets::widest_chip_row(
+                ui,
+                &rows.iter().map(|row| row.3.clone()).collect::<Vec<_>>(),
+            ) + ui.spacing().item_spacing.x;
+            for (workspace, node, title, meta) in rows {
+                crate::widgets::labeled_row_with_column(ui, title, column, |ui, _| {
+                    crate::widgets::fixed_slot(ui, chips, |ui| {
+                        for chip in &meta {
+                            ui.weak(chip);
+                        }
+                    });
                     if ui.button(i18n::t(lang, Key::ArchiveRestore)).clicked() {
                         restore_node = Some(node);
                     }
@@ -4139,15 +4183,31 @@ impl Harness {
         }
         if !sessions.is_empty() {
             ui.heading(i18n::t(lang, Key::ArchiveSessions));
-            for &session in &sessions {
-                let entry = &self.book.sessions[session];
-                let workspace = &self.book.workspaces[entry.workspace];
-                labeled_row(ui, button_row_height(ui), |ui| {
-                    ui.label(&entry.title);
-                    ui.weak(&workspace.title);
+            let rows: Vec<(usize, String, Vec<String>)> = sessions
+                .iter()
+                .map(|&session| {
+                    let entry = &self.book.sessions[session];
+                    let workspace = &self.book.workspaces[entry.workspace];
+                    let mut chips = vec![workspace.title.clone()];
                     if workspace.archived {
-                        ui.weak(i18n::t(lang, Key::ArchiveWorkspaceArchived));
+                        chips.push(i18n::t(lang, Key::ArchiveWorkspaceArchived).to_owned());
                     }
+                    (session, entry.title.clone(), chips)
+                })
+                .collect();
+            let column = crate::widgets::widest_label(ui, rows.iter().map(|row| row.1.as_str()))
+                + ui.spacing().item_spacing.x;
+            let chips = crate::widgets::widest_chip_row(
+                ui,
+                &rows.iter().map(|row| row.2.clone()).collect::<Vec<_>>(),
+            ) + ui.spacing().item_spacing.x;
+            for (session, title, meta) in rows {
+                crate::widgets::labeled_row_with_column(ui, title, column, |ui, _| {
+                    crate::widgets::fixed_slot(ui, chips, |ui| {
+                        for chip in &meta {
+                            ui.weak(chip);
+                        }
+                    });
                     if ui.button(i18n::t(lang, Key::ArchiveRestore)).clicked() {
                         restore_session = Some(session);
                     }
