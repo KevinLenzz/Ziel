@@ -4,10 +4,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::reply_meta::SourceRef;
 
-pub(super) type ThreadId = u64;
+pub(crate) type ThreadId = u64;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub(super) struct StoredPair {
+pub(crate) struct StoredPair {
     pub question: String,
     pub answer: String,
     /// Bounded, display-only provider reasoning. Never part of inference context.
@@ -38,7 +38,7 @@ pub(super) struct StoredPair {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub(super) struct ReplyVersion {
+pub(crate) struct ReplyVersion {
     pub answer: String,
     pub reasoning: Option<crate::reasoning::Reasoning>,
     pub created_at: Option<i64>,
@@ -47,7 +47,7 @@ pub(super) struct ReplyVersion {
 }
 
 impl StoredPair {
-    pub(super) fn add_reply_version(&mut self, mut version: ReplyVersion, make_current: bool) {
+    pub(crate) fn add_reply_version(&mut self, mut version: ReplyVersion, make_current: bool) {
         if make_current {
             use std::mem::swap;
             swap(&mut self.answer, &mut version.answer);
@@ -58,12 +58,12 @@ impl StoredPair {
         }
         self.alternatives.push(version);
     }
-    pub(super) fn failed(&self) -> bool {
+    pub(crate) fn failed(&self) -> bool {
         crate::attachment_flow::ReplyNotice::marks_failed_reply(&self.notices)
     }
 }
 
-pub(super) trait SessionStore {
+pub(crate) trait SessionStore {
     fn load_metadata(&self) -> Result<Option<String>, String>;
     fn save_metadata(&mut self, json: &str) -> Result<(), String>;
     fn len(&mut self, thread: ThreadId) -> Result<usize, String>;
@@ -81,11 +81,11 @@ pub(super) trait SessionStore {
     fn remove(&mut self, thread: ThreadId) -> Result<(), String>;
 }
 
-pub(super) fn open() -> Result<Box<dyn SessionStore>, String> {
+pub(crate) fn open() -> Result<Box<dyn SessionStore>, String> {
     platform::open()
 }
 
-pub(super) fn memory() -> Box<dyn SessionStore> {
+pub(crate) fn memory() -> Box<dyn SessionStore> {
     Box::<MemoryStore>::default()
 }
 
@@ -163,7 +163,7 @@ mod platform {
 
     use super::*;
 
-    pub(super) fn open() -> Result<Box<dyn SessionStore>, String> {
+    pub(crate) fn open() -> Result<Box<dyn SessionStore>, String> {
         let absolute_env_path = |key| {
             env::var_os(key)
                 .map(PathBuf::from)
@@ -623,7 +623,7 @@ mod platform {
     // tab-local namespace; a refresh keeps it, while other tabs need no lock.
     const NAMESPACE: &str = "ziel:sessions:v1:";
 
-    pub(super) fn open() -> Result<Box<dyn SessionStore>, String> {
+    pub(crate) fn open() -> Result<Box<dyn SessionStore>, String> {
         Ok(Box::new(BrowserStore::new(NAMESPACE)?))
     }
 
@@ -832,7 +832,7 @@ mod platform {
 mod tests {
     use super::*;
 
-    pub(super) fn pair(question: &str) -> StoredPair {
+    pub(crate) fn pair(question: &str) -> StoredPair {
         StoredPair {
             question: question.into(),
             alternatives: Vec::new(),
@@ -847,7 +847,7 @@ mod tests {
         }
     }
 
-    pub(super) fn exercise_store(store: &mut dyn SessionStore) {
+    pub(crate) fn exercise_store(store: &mut dyn SessionStore) {
         assert_eq!(store.load_metadata().unwrap(), None);
         store.save_metadata("{}").unwrap();
         store.save_metadata("{\"version\":2}").unwrap();

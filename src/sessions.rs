@@ -18,9 +18,17 @@ use crate::{
 
 mod book;
 mod context;
+pub(crate) mod jobs;
+pub(crate) mod message_queue;
+pub(crate) mod prompts;
+pub(crate) mod reasoning;
+pub(crate) mod reply_meta;
+pub(crate) mod status;
+pub(crate) mod store;
 #[cfg(test)]
 mod tests;
 mod thread;
+pub(crate) mod worktree;
 
 pub(super) const PAGE_SIZE: usize = 24;
 pub(super) const CHAT_CONTAINER: usize = 0;

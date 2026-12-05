@@ -8,7 +8,7 @@ use std::{
     vec,
 };
 
-use super::{
+use crate::{
     agent_runtime::{self, RunControl, RunEvent, RunTask, RuntimeOptions, SearchRequest},
     attachment_flow::{ReplyNotice, RunAttachments},
     provider::{ErrorKind, ModelKey, ProviderError, ProviderEvent, Role, demo_reply},
@@ -21,19 +21,19 @@ const MAX_RUNNING: usize = 3;
 type Wake = Box<dyn Fn() + Send + Sync>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum JobState {
+pub(crate) enum JobState {
     Queued,
     Running,
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub(super) struct JobEvent {
+pub(crate) struct JobEvent {
     pub thread: u64,
     pub update: JobUpdate,
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub(super) enum JobUpdate {
+pub(crate) enum JobUpdate {
     Started,
     Token(String),
     Reasoning(reasoning::Update),
@@ -48,14 +48,14 @@ pub(super) enum JobUpdate {
 }
 
 #[derive(Default)]
-pub(super) struct Jobs {
+pub(crate) struct Jobs {
     queued: VecDeque<Queued>,
     running: Vec<Running>,
 }
 
 /// One remote send's immutable inputs. Grouped so the scheduler call stays
 /// readable and impossible to call with mismatched attachment data.
-pub(super) struct SendPlan {
+pub(crate) struct SendPlan {
     pub messages: Vec<(Role, String)>,
     pub search: Option<SearchRequest>,
     pub attachments: RunAttachments,
@@ -74,7 +74,7 @@ pub(super) struct SendPlan {
 impl Jobs {
     /// `None` explicitly selects the local demo. A configured endpoint never falls back
     /// to demo output. `wake` schedules a UI poll and may be called from the transport worker.
-    pub(super) fn submit(
+    pub(crate) fn submit(
         &mut self,
         thread: u64,
         endpoint: Option<Endpoint>,
@@ -115,7 +115,7 @@ impl Jobs {
         Ok(())
     }
 
-    pub(super) fn state(&self, thread: u64) -> Option<JobState> {
+    pub(crate) fn state(&self, thread: u64) -> Option<JobState> {
         if self
             .running
             .iter()
@@ -129,12 +129,12 @@ impl Jobs {
         }
     }
 
-    pub(super) fn is_active(&self, thread: u64) -> bool {
+    pub(crate) fn is_active(&self, thread: u64) -> bool {
         self.state(thread).is_some()
     }
 
     /// Replace the authorized row on this run (even if still awaiting a slot).
-    pub(super) fn steer(&mut self, thread: u64, row: Option<u64>) {
+    pub(crate) fn steer(&mut self, thread: u64, row: Option<u64>) {
         if let Some(job) = self.queued.iter_mut().find(|job| job.thread == thread) {
             job.steer = row;
         } else if let Some(job) = self
@@ -149,7 +149,7 @@ impl Jobs {
 
     /// Stop displaying this job immediately. The caller handles the stopped UI state;
     /// neither buffered output nor a synthetic `Finished` is returned for this job.
-    pub(super) fn cancel(&mut self, thread: u64) -> bool {
+    pub(crate) fn cancel(&mut self, thread: u64) -> bool {
         if let Some(index) = self.queued.iter().position(|job| job.thread == thread) {
             self.queued.remove(index);
             return true;
@@ -179,7 +179,7 @@ impl Jobs {
 
     /// Call once per UI frame, independent of the selected thread. Tokens are append-only
     /// progress; `Finished(Ok(..))` contains the entire reply, not another delta.
-    pub(super) fn poll(&mut self) -> Vec<JobEvent> {
+    pub(crate) fn poll(&mut self) -> Vec<JobEvent> {
         self.poll_with(|endpoint, model, model_label, plan, relay, task| {
             let SendPlan {
                 messages,

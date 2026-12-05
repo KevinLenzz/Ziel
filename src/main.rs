@@ -23,6 +23,10 @@ pub(crate) use app::window::resize_window;
 pub(crate) use app::window::{paint_edge_gradient, paint_focus_glow};
 pub(crate) use config::{doc as config_doc, file as config_file, ui as config_ui};
 pub(crate) use provider::{files as provider_files, transport as provider_transport};
+pub(crate) use sessions::{
+    jobs as session_jobs, message_queue, prompts, reasoning, reply_meta, status as session_status,
+    store as session_store, worktree as session_worktree,
+};
 mod attachment_flow;
 mod attachments;
 mod clipboard;
@@ -43,22 +47,14 @@ mod markdown;
 mod marker_rail;
 mod math;
 mod mermaid;
-mod message_queue;
 mod pair_export;
 mod pane_control;
 mod panes;
 mod prompt_ui;
-mod prompts;
 mod provider;
 mod queue_ui;
-mod reasoning;
-mod reply_meta;
 
-mod session_jobs;
-mod session_status;
-mod session_store;
 mod session_ui;
-mod session_worktree;
 mod sessions;
 mod sidebar_motion;
 mod skills;

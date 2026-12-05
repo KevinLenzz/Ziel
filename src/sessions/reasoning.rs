@@ -15,14 +15,14 @@ use crate::{
 const MAX_PREVIEW_BYTES: usize = 24 * 1024;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub(super) struct Reasoning {
+pub(crate) struct Reasoning {
     text: String,
     truncated: bool,
 }
 
 impl Reasoning {
     /// Keep a bounded UTF-8 prefix even when the UI misses several frames.
-    pub(super) fn append(&mut self, text: &str) {
+    pub(crate) fn append(&mut self, text: &str) {
         if self.truncated {
             return;
         }
@@ -36,20 +36,20 @@ impl Reasoning {
 /// the phase with the preview preserves ordering when answer and reasoning
 /// events arrive together (including interleaved thinking after tool calls).
 #[derive(Debug, Default, PartialEq, Eq)]
-pub(super) struct Update {
+pub(crate) struct Update {
     pub active: bool,
     pub output: Reasoning,
 }
 
 impl Update {
-    pub(super) fn merge(&mut self, newer: Self) {
+    pub(crate) fn merge(&mut self, newer: Self) {
         self.active = newer.active;
         self.output.append(&newer.output.text);
         self.output.truncated |= newer.output.truncated;
     }
 }
 
-pub(super) fn show(ui: &mut Ui, art: &Art<'_>, lang: Lang, output: &Reasoning, active: bool) {
+pub(crate) fn show(ui: &mut Ui, art: &Art<'_>, lang: Lang, output: &Reasoning, active: bool) {
     ui.scope(|ui| {
         crate::roomy_style(ui.style_mut(), art.scale);
         ui.horizontal_top(|ui| {

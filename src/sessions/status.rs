@@ -5,13 +5,13 @@ use eframe::egui::{self, Color32, Rect, Stroke, Vec2};
 use crate::Art;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Outcome {
+pub(crate) enum Outcome {
     Success,
     Failure,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) enum TaskStatus {
+pub(crate) enum TaskStatus {
     #[default]
     Idle,
     Queued,
@@ -83,7 +83,7 @@ impl TaskStatus {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum LlmConnection {
+pub(crate) enum LlmConnection {
     Disconnected,
     Reconnecting,
 }
@@ -97,7 +97,7 @@ impl LlmConnection {
     }
 }
 
-pub(super) fn paint_task(painter: &egui::Painter, art: &Art<'_>, rect: Rect, status: TaskStatus) {
+pub(crate) fn paint_task(painter: &egui::Painter, art: &Art<'_>, rect: Rect, status: TaskStatus) {
     match status {
         TaskStatus::Idle => {}
         TaskStatus::Queued => {
@@ -127,7 +127,7 @@ pub(super) fn paint_task(painter: &egui::Painter, art: &Art<'_>, rect: Rect, sta
     }
 }
 
-pub(super) fn paint_connection(
+pub(crate) fn paint_connection(
     painter: &egui::Painter,
     art: &Art<'_>,
     rect: Rect,
@@ -155,14 +155,14 @@ pub(super) fn paint_connection(
     }
 }
 
-pub(super) fn tooltip(task: TaskStatus, connection: Option<LlmConnection>) -> String {
+pub(crate) fn tooltip(task: TaskStatus, connection: Option<LlmConnection>) -> String {
     match connection {
         Some(connection) => format!("{} · {}（本地演示）", task.label(), connection.label()),
         None => format!("{}（本地演示）", task.label()),
     }
 }
 
-pub(super) fn demo_menu(
+pub(crate) fn demo_menu(
     ui: &mut egui::Ui,
     task: &mut TaskStatus,
     connection: &mut Option<LlmConnection>,

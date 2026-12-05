@@ -1,9 +1,9 @@
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
-pub(super) struct Worktree {
-    pub(super) path: PathBuf,
-    pub(super) branch: String,
+pub(crate) struct Worktree {
+    pub(crate) path: PathBuf,
+    pub(crate) branch: String,
     id: u64,
     root: PathBuf,
     destination_ref: String,
@@ -11,23 +11,23 @@ pub(super) struct Worktree {
 }
 
 /// Whether this platform can use local Git. This does not check the workspace or Git installation.
-pub(super) const fn available() -> bool {
+pub(crate) const fn available() -> bool {
     !cfg!(target_arch = "wasm32")
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub(super) use native::{create, merge};
+pub(crate) use native::{create, merge};
 
 #[cfg(target_arch = "wasm32")]
 const UNSUPPORTED: &str = "浏览器不支持本地 Git worktree，请使用桌面版。";
 
 #[cfg(target_arch = "wasm32")]
-pub(super) fn create(_root: &Path, _id: u64) -> Result<Worktree, String> {
+pub(crate) fn create(_root: &Path, _id: u64) -> Result<Worktree, String> {
     Err(UNSUPPORTED.into())
 }
 
 #[cfg(target_arch = "wasm32")]
-pub(super) fn merge(_root: &Path, _tree: &Worktree) -> Result<(), String> {
+pub(crate) fn merge(_root: &Path, _tree: &Worktree) -> Result<(), String> {
     Err(UNSUPPORTED.into())
 }
 

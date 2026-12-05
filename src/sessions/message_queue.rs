@@ -11,7 +11,7 @@ use crate::attachments::Attachment;
 const MAX_MESSAGES: usize = 32;
 const MAX_BYTES: usize = 64 * 1024 * 1024;
 
-pub(super) struct Message {
+pub(crate) struct Message {
     pub id: u64,
     pub text: String,
     pub files: Vec<Attachment>,
@@ -26,14 +26,14 @@ impl Message {
     }
 }
 
-pub(super) struct Edit {
+pub(crate) struct Edit {
     pub id: u64,
     pub text: String,
     pub focus: bool,
 }
 
 #[derive(Default)]
-pub(super) struct Queue {
+pub(crate) struct Queue {
     messages: VecDeque<Message>,
     next_id: u64,
     pub edit: Option<Edit>,

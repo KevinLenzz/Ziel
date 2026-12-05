@@ -15,7 +15,7 @@ use crate::{
 macro_rules! catalog {
     ($($name:ident => ($id:literal, $default:expr)),+ $(,)?) => {
         #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
-        pub(super) enum Prompt {
+        pub(crate) enum Prompt {
             $(#[serde(rename = $id)] $name),+
         }
 
@@ -51,10 +51,10 @@ catalog! {
     Desktop => ("desktop", runtime::DEFAULT_DESKTOP_DESCRIPTION),
     FindSkills => ("find_skills", runtime::DEFAULT_FIND_SKILLS_DESCRIPTION),
     ReadSkill => ("read_skill", runtime::DEFAULT_READ_SKILL_DESCRIPTION),
-    PaneSkill => ("pane_skill", include_str!("../assets/skills/pane-control.md")),
-    DocumentSkill => ("document_skill", include_str!("../assets/skills/document-parsing.md")),
-    VisionSkill => ("vision_skill", include_str!("../assets/skills/vision-fallback.md")),
-    WasmParserSkill => ("wasm_parser_skill", include_str!("../assets/skills/wasm-js-parser.md")),
+    PaneSkill => ("pane_skill", include_str!("../../assets/skills/pane-control.md")),
+    DocumentSkill => ("document_skill", include_str!("../../assets/skills/document-parsing.md")),
+    VisionSkill => ("vision_skill", include_str!("../../assets/skills/vision-fallback.md")),
+    WasmParserSkill => ("wasm_parser_skill", include_str!("../../assets/skills/wasm-js-parser.md")),
     RepoNodeZh => ("repo_node_zh", crate::sessions::repo_node_prompt(Lang::Zh)),
     RepoNodeEn => ("repo_node_en", crate::sessions::repo_node_prompt(Lang::En)),
 }
@@ -81,7 +81,7 @@ const LEGACY_PANE_DESCRIPTION: &str = "List, read, open, close, move, focus or c
 /// too so users and the configuration assistant can discover all the keys.
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(transparent)]
-pub(super) struct Prompts(BTreeMap<Prompt, String>);
+pub(crate) struct Prompts(BTreeMap<Prompt, String>);
 
 impl Prompts {
     pub fn get(&self, prompt: Prompt) -> &str {
