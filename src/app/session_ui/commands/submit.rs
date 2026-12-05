@@ -139,6 +139,14 @@ impl Harness {
             .then_some(workspace_root)
             .flatten()
             .and_then(|root| crate::workspace_tools::Access::new(root, permission));
+        // Terminal input is shell-equivalent: only the two high-trust modes get
+        // it, even on wasm where workspace tools are unavailable.
+        let terminal_input = !is_demo
+            && regenerates.is_none()
+            && matches!(
+                permission,
+                crate::ai_config::Permission::Auto | crate::ai_config::Permission::FullControl
+            );
         let ctx = ctx.clone();
         self.controls.jobs.submit(
             id,
@@ -154,6 +162,7 @@ impl Harness {
                 // a scoped replay, not a request to restore or manipulate panes.
                 pane_control: (!is_demo && regenerates.is_none())
                     .then(|| self.pane_control.clone()),
+                terminal_input,
                 // Native-only CLI bridge; captured now so a queued send keeps the
                 // binary that was enabled when it was authorized.
                 desktop: (!is_demo && regenerates.is_none())

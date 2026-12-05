@@ -66,6 +66,19 @@ killed on timeout, but a model with shell permission can still modify files,
 read personal data, and contact the network. Enable Auto or Full control only for
 sessions and repositories you trust.
 
+### Connected terminals
+
+A terminal pane can use a native local PTY or a user-configured remote `wss://`
+PTY gateway. Once connected, the `harness_pane` tool can read the visible
+viewport and, with `action=input`, write text to the terminal; `submit=true`
+presses Enter and can execute a shell command with that terminal's permissions.
+The tool cannot open a shell, connect a gateway, or change terminal settings
+itself. Terminal input is exposed only for `Auto`/`Full control` sends;
+`Chat only`, `Plan`, and `Accept edits` cannot use it. Treat every connected
+terminal as executable access for the current conversation: use trusted gateways
+and shells, avoid credentials in the terminal, and disconnect or close the pane
+when it should no longer be driven.
+
 ### Desktop tool (native, opt-in)
 
 `agent-desktop` is an external CLI that can observe and control desktop

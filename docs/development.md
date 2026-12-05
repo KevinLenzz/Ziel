@@ -19,7 +19,7 @@ bash scripts/run-wasm-tests.sh
 
 GUI changes also need to be exercised in both the native window and a `trunk serve` page.
 
-The GitHub Actions workflow (`.github/workflows/ci.yml`) runs these checks on both targets, adds `cargo deny check licenses`, and uses `scripts/run-wasm-tests.sh` to drive ChromeDriver for the browser suite. Tagged pushes (`v*`) run `.github/workflows/release.yml`, which builds the Linux tarball and Web bundle and publishes SHA256 checksums.
+The GitHub Actions workflow (`.github/workflows/ci.yml`) runs these checks on both targets, adds `cargo deny check licenses`, and uses `scripts/run-wasm-tests.sh` to drive ChromeDriver for the browser suite. Tagged pushes (`v*`) run `.github/workflows/release.yml`, which builds the Linux tarball and a single-file Web HTML app, publishes SHA256 checksums, and uses the matching `CHANGELOG.md` section as the GitHub release body.
 
 The full wasm test artifact contains all tests and debug information, and `wasm-bindgen-test-runner` may need several GB of memory to parse it. On a low-memory machine, strip dependency debug info first and run the runner directly:
 

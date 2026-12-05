@@ -31,7 +31,9 @@ unattended or safety-critical use.
   without a worktree.
 - An `egui_dock` pane tree with conversation, Diff, Usage, Terminal, Files, and
   document/editor/adapter/prompt/guide views, per-session layout persistence, and
-  an AI pane-control kernel exposed through read-only skills.
+  an AI pane-control kernel exposed through read-only skills. Connected terminal
+  panes can be read and driven by `harness_pane` input on native PTYs and
+  native/wasm `wss://` gateways.
 - Native workspace tools (`read_file`, `glob`, `grep`, `write_file`,
   `apply_patch`, `shell`) with permission tiers and workspace path confinement.
 - Opt-in `agent-desktop` bridge for native desktop automation, with a fixed
@@ -58,8 +60,9 @@ unattended or safety-critical use.
   keyboard shortcuts, clipboard copy/cut/paste menus, notifications, and a
   resizable sidebar.
 - CI for formatting, dual-target Clippy/build, native tests, wasm browser tests,
-  and cargo-deny license checks; a tagged release workflow produces Linux
-  tarballs and Web bundles with SHA256 checksums.
+  and cargo-deny license checks. A tagged release workflow produces a Linux
+  tarball without `docs/` and a single-file self-contained Web HTML app with
+  SHA256 checksums; GitHub release notes are extracted from `CHANGELOG.md`.
 - Concise bilingual READMEs with an animated SVG banner and native/Web
   screenshots, detailed feature, platform, development, and third-party docs
   under `docs/`, plus issue/PR templates, `SECURITY.md`, and `CHANGELOG.md`.
@@ -72,7 +75,10 @@ unattended or safety-critical use.
   config assistant after an explicit send. See [SECURITY.md](SECURITY.md).
 - The native `shell` tool is not sandboxed and inherits the application user's
   permissions. The desktop tool can read screenshots/window content and control
-  applications. Enable them only with least privilege and trusted workspaces.
+  `harness_pane` input can type into an already-connected terminal
+  and press Enter, so it can execute commands there when the session permission
+  is Auto or Full control. Enable them only with least privilege and trusted
+  workspaces, shells, and gateways.
 - Third-party licenses, notices, and bundled font/icon terms are documented in
   `THIRD_PARTY_LICENSES.md` and `THIRD_PARTY_NOTICES.md`.
 
@@ -92,5 +98,3 @@ unattended or safety-critical use.
 - Some provider adapters, voice/image/document fallbacks, and desktop automation
   are experimental and depend on external services or binaries.
 - No auto-update, crash reporting, telemetry, or account system is included.
-- Auto-generated release notes describe changes at the GitHub level; detailed
-  release-to-release notes will be added as the project matures.

@@ -19,7 +19,7 @@ bash scripts/run-wasm-tests.sh
 
 GUI 变更还需分别用原生窗口和 `trunk serve` 的页面验证实际交互。
 
-GitHub Actions（`.github/workflows/ci.yml`）会在两个目标上执行上述检查，另加 `cargo deny check licenses`，并用 `scripts/run-wasm-tests.sh` 驱动 ChromeDriver 运行浏览器测试。推送 `v*` 标签会触发 `.github/workflows/release.yml`，构建 Linux tarball 与 Web 压缩包并发布 SHA256 校验和。
+GitHub Actions（`.github/workflows/ci.yml`）会在两个目标上执行上述检查，另加 `cargo deny check licenses`，并用 `scripts/run-wasm-tests.sh` 驱动 ChromeDriver 运行浏览器测试。推送 `v*` 标签会触发 `.github/workflows/release.yml`，构建 Linux tarball 与单文件 Web HTML，发布 SHA256 校验和，并用 `CHANGELOG.md` 中对应版本的章节作为 GitHub Release 正文。
 
 完整的 wasm 测试产物包含全部测试与调试信息，`wasm-bindgen-test-runner` 解析它可能占用数 GB 内存（曾与本机编辑器争抢内存）。低内存的等效流程是先去掉依赖调试信息再直接运行 runner：
 

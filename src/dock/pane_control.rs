@@ -10,10 +10,10 @@
 //!
 //! The conversation tab is anchored. No action can open a second conversation
 //! view or remove/replace/move the existing one, so the main pane always exists.
-//! The only state this kernel changes is the pane layout and its view caches; it
-//! never executes commands or writes workspace files. Prompt editors are
-//! user-opened and listed generically; the model cannot read or discard drafts.
-
+//! Actions change the pane layout, view caches, or write to an already-connected
+//! terminal; they never open a shell or change a terminal gateway.
+//! Prompt editors are user-opened and listed generically; the model cannot read
+//! or discard drafts.
 use std::{
     collections::VecDeque,
     fmt::Write as _,
@@ -36,6 +36,7 @@ use crate::{
 pub(crate) const MAX_PENDING: usize = 64;
 pub(crate) const DEFAULT_READ_CHARS: usize = 12_000;
 pub(crate) const MAX_READ_CHARS: usize = 24_000;
+pub(crate) const MAX_INPUT_BYTES: usize = 16 * 1024;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Guide {
@@ -71,6 +72,11 @@ pub(crate) enum Action {
     Read {
         pane: Option<u64>,
         max_chars: usize,
+    },
+    Input {
+        pane: Option<u64>,
+        text: String,
+        submit: bool,
     },
     Open {
         view: ViewSpec,
@@ -119,6 +125,10 @@ pub(crate) struct ToolArgs {
     pub direction: Option<String>,
     #[serde(default)]
     pub max_chars: Option<usize>,
+    #[serde(default)]
+    pub text: Option<String>,
+    #[serde(default)]
+    pub submit: Option<bool>,
 }
 
 struct Inner {

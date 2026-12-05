@@ -15,6 +15,19 @@ impl ToolArgs {
                     .unwrap_or(DEFAULT_READ_CHARS)
                     .clamp(500, MAX_READ_CHARS),
             }),
+            "input" | "type" | "write" | "execute" => {
+                let text = self
+                    .text
+                    .ok_or_else(|| "input 需要 text（要输入终端的内容）".to_owned())?;
+                if text.len() > MAX_INPUT_BYTES {
+                    return Err(format!("input 文本过长（最多 {MAX_INPUT_BYTES} 字节）"));
+                }
+                Ok(Action::Input {
+                    pane: self.pane,
+                    text,
+                    submit: self.submit.unwrap_or(true),
+                })
+            }
             "open" | "create" => Ok(Action::Open {
                 view: self.view_spec()?,
                 target: self.target,
@@ -40,7 +53,7 @@ impl ToolArgs {
                 })
             }
             other => Err(format!(
-                "未知 action「{other}」；可用 list/read/open/close/set_view/focus/move"
+                "未知 action「{other}」；可用 list/read/input/open/close/set_view/focus/move"
             )),
         }
     }

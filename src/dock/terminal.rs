@@ -103,6 +103,24 @@ pub(crate) fn validate_gateway_url(url: &str) -> Result<(), GatewayError> {
     Ok(())
 }
 
+/// Writes model-supplied text into an already-connected terminal. `format_paste`
+/// respects the terminal's bracketed-paste mode; `submit` appends Enter so a
+/// complete command runs. This never opens a PTY or configures a gateway.
+fn write_terminal_input<I: egui_xterm::pty::TerminalInput>(
+    runtime: &mut egui_xterm::TerminalRuntime<I>,
+    text: &str,
+    submit: bool,
+) -> Result<(), String> {
+    let mut bytes = runtime.terminal().format_paste(text);
+    if submit {
+        bytes.push(b'\r');
+    }
+    runtime
+        .input_mut()
+        .write_bytes(&bytes)
+        .map_err(|error| error.to_string())
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 mod imp {
     use egui_xterm::pty::{
@@ -202,6 +220,16 @@ mod imp {
                 Backend::Remote(runtime) => {
                     Ok(runtime.terminal_mut().state().visible_lines().join("\n"))
                 }
+                Backend::Failed(message) => Err(message.clone()),
+            }
+        }
+
+        /// Types text into the live PTY/gateway and optionally presses Enter.
+        /// The session must already be rendered and connected.
+        pub fn send_input(&mut self, text: &str, submit: bool) -> Result<(), String> {
+            match &mut self.backend {
+                Backend::Local(runtime) => write_terminal_input(runtime, text, submit),
+                Backend::Remote(runtime) => write_terminal_input(runtime, text, submit),
                 Backend::Failed(message) => Err(message.clone()),
             }
         }
@@ -529,6 +557,17 @@ mod imp {
                 Backend::Failed(message) => Err(message.clone()),
             }
         }
+
+        /// Types text into the live remote gateway and optionally presses Enter.
+        pub fn send_input(&mut self, text: &str, submit: bool) -> Result<(), String> {
+            match &mut self.backend {
+                Backend::Remote(runtime) => write_terminal_input(runtime, text, submit),
+                Backend::Placeholder => {
+                    Err("终端尚未连接远程网关；请先在终端设置中填写 wss 地址".into())
+                }
+                Backend::Failed(message) => Err(message.clone()),
+            }
+        }
     }
 
     fn terminal_config(dark: bool) -> TerminalConfig {
@@ -558,6 +597,43 @@ pub(crate) use imp::Session;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use egui_xterm::TerminalRuntime;
+    use egui_xterm::pty::{TerminalInput, TerminalIoError, TerminalSize};
+
+    struct FakeInput {
+        written: Vec<u8>,
+    }
+
+    impl TerminalInput for FakeInput {
+        fn poll_read(&mut self, _buf: &mut [u8]) -> Result<usize, TerminalIoError> {
+            Ok(0)
+        }
+
+        fn write_bytes(&mut self, bytes: &[u8]) -> Result<(), TerminalIoError> {
+            self.written.extend_from_slice(bytes);
+            Ok(())
+        }
+
+        fn resize(&mut self, _size: TerminalSize) -> Result<(), TerminalIoError> {
+            Ok(())
+        }
+    }
+
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    fn terminal_input_writes_text_and_optional_enter() {
+        let mut runtime = TerminalRuntime::new(FakeInput {
+            written: Vec::new(),
+        });
+        write_terminal_input(&mut runtime, "echo hi", true).expect("write command");
+        assert_eq!(runtime.input().written, b"echo hi\r");
+
+        let mut runtime = TerminalRuntime::new(FakeInput {
+            written: Vec::new(),
+        });
+        write_terminal_input(&mut runtime, "partial", false).expect("write text");
+        assert_eq!(runtime.input().written, b"partial");
+    }
 
     #[cfg_attr(not(target_arch = "wasm32"), test)]
     #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]

@@ -73,6 +73,7 @@ async fn run(configured: ConfiguredRun, signals: Arc<Signals>, mut emit: impl Fn
         messages,
         attachments,
         pane_control,
+        terminal_input,
         desktop,
         workspace,
     } = request;
@@ -110,7 +111,7 @@ async fn run(configured: ConfiguredRun, signals: Arc<Signals>, mut emit: impl Fn
     }
     let offer_skills = attachments.has_unparsed_documents() || pane_control.is_some();
     if let Some(control) = pane_control {
-        tools.push(pane_tool(control, prompts.pane_description));
+        tools.push(pane_tool(control, terminal_input, prompts.pane_description));
     }
     // Native-only: the browser build cannot spawn the agent-desktop process.
     #[cfg(not(target_arch = "wasm32"))]

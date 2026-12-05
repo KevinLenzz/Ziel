@@ -18,6 +18,7 @@ fn submit_demo(jobs: &mut Jobs, thread: u64) -> Result<(), String> {
             search: None,
             attachments: RunAttachments::default(),
             pane_control: None,
+            terminal_input: false,
             desktop: None,
             workspace: None,
             runtime: RuntimeOptions::default(),
@@ -49,6 +50,7 @@ fn submit_remote(jobs: &mut Jobs, thread: u64, wake: impl Fn() + Send + Sync + '
             search: None,
             attachments: RunAttachments::default(),
             pane_control: None,
+            terminal_input: false,
             desktop: None,
             workspace: None,
             runtime: RuntimeOptions::default(),
@@ -119,6 +121,7 @@ fn queued_remote_forwards_its_runtime_snapshot() {
             search: None,
             attachments: RunAttachments::default(),
             pane_control: None,
+            terminal_input: false,
             desktop: None,
             workspace: None,
             runtime: RuntimeOptions {

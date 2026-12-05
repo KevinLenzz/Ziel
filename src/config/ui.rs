@@ -223,6 +223,7 @@ pub(crate) fn start(
             // Configuration changes must never move the UI around; the assistant
             // only proposes TOML text and never drives the desktop.
             pane_control: None,
+            terminal_input: false,
             desktop: None,
             // Configuration proposals are data only; the assistant never gets
             // native execution or workspace-write tools.

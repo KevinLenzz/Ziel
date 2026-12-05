@@ -61,6 +61,10 @@ pub(crate) struct SendPlan {
     pub attachments: RunAttachments,
     /// Present for real-model sends; the demo provider never calls tools.
     pub pane_control: Option<crate::pane_control::Control>,
+    /// Whether this send may type into an already-connected terminal. Captured
+    /// from the session permission alongside the workspace tools so a queued
+    /// send cannot gain terminal input after the user lowers permissions.
+    pub terminal_input: bool,
     /// Present only when the native `agent-desktop` bridge is enabled and
     /// resolvable. The wasm build always leaves this `None`.
     pub desktop: Option<crate::desktop::DesktopAccess>,
@@ -186,6 +190,7 @@ impl Jobs {
                 search,
                 attachments,
                 pane_control,
+                terminal_input,
                 desktop,
                 workspace,
                 runtime,
@@ -208,6 +213,7 @@ impl Jobs {
                     search,
                     attachments,
                     pane_control,
+                    terminal_input,
                     desktop,
                     workspace,
                 }

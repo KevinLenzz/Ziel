@@ -22,7 +22,7 @@ Ziel 是同一个 egui 应用的两个入口：Linux 通过 `eframe::run_native`
 
 - **会话与工作区** — Chat 会话、命名工作区、带提示词与子文件夹的 Node、Git worktree、分支/分叉、合并、归档/恢复、User 记忆与工作区记忆。
 - **模型** — 通过 `/models` 发现 OpenAI 兼容端点并按端点缓存，支持会话级模型/思考强度/权限、可选审阅模型、流式回复与推理预览、取消、排队消息、重新生成，以及本地摘要压缩。没有内置模型目录；未连接模型时只提供明确标注的本地演示。
-- **工作视图** — `egui_dock` 提供对话、Diff、用量、终端、文件树、Markdown/编辑器、适配脚本、提示词与指南等 pane；支持 Markdown、LaTeX/STIX 公式、Mermaid、代码高亮、本地补全与文件树。
+- **工作视图** — `egui_dock` 提供对话、Diff、用量、终端、文件树、Markdown/编辑器、适配脚本、提示词与指南等 pane；终端 pane 使用本地 PTY 或用户配置的 `wss://` 网关，连接后模型可通过 `harness_pane` 读取可见内容并输入或提交命令。支持 Markdown、LaTeX/STIX 公式、Mermaid、代码高亮、本地补全与文件树。
 - **附件与提供方** — 按魔数分类文本、图片与文档；支持服务商文档解析、本地 PDF/DOCX/PPTX 抽取、图片识别回退，以及可编辑的 Rhai 联网/图片/语音/文档适配器。网络请求始终由 Rust 执行。
 - **原生工具** — 按权限注册工作区内的 `read_file`/`write_file`/`glob`/`grep`/`apply_patch`/`shell`，另提供可选的 `agent-desktop` 桥；Web 版不注册这些工具。
 - **界面** — 六套主题、界面字号、中文/英文词典与按区域设置的首次语言、AccessKit/AT-SPI 与 Web ARIA 镜像、快捷键、通知，以及可缩放侧栏。
@@ -44,12 +44,13 @@ Ziel 是同一个 egui 应用的两个入口：Linux 通过 `eframe::run_native`
 - API 密钥以明文 TOML 保存（Linux 权限 0600；Web 为当前标签页存储）。
 - 原生 `shell` 工具不沙箱；可选的桌面工具可读取截图/窗口内容并控制应用。
 - 没有托管推理、内置模型目录、遥测、自动更新或账号系统。
-- Web 包体较大；发布构建会做体积优化并运行 `wasm-opt`，但仍比原生二进制更重。
+- Web 包体较大；发布构建会做体积优化与 gzip 压缩，但下载与启动仍比原生二进制更重。
 - 各提供方适配器、语音/图片/文档回退与桌面自动化仍是实验性功能。
+- 启用 pane 控制且会话权限为自动或完全控制时，模型可以向已连接的终端输入并按下 Enter；只应连接可信的 shell 与网关。
 
 ## 快速开始
 
-预构建的 alpha 产物见 [Releases](../../releases)。每个 Release 包含 Linux tarball、Web 压缩包与 `SHA256SUMS.txt`；使用前请校验。
+预构建的 alpha 产物见 [Releases](../../releases)。每个 Release 包含 Linux tarball、自包含 Web HTML 文件与 `SHA256SUMS.txt`；使用前请校验。
 
 ### Linux
 
@@ -61,12 +62,7 @@ cd ziel-<version>-x86_64-unknown-linux-gnu
 
 ### Web
 
-```sh
-unzip ziel-<version>-web.zip -d ziel-web
-python3 -m http.server 8080 --directory ziel-web
-```
-
-打开 `http://127.0.0.1:8080/`，并通过 HTTP(S) 提供整个目录，不要使用 `file://`。
+下载 `ziel-<version>-web.html`，直接用浏览器打开。文件内包含 JavaScript、wasm 与许可证声明，不需要额外文件、解压 zip 或启动服务器；通过 HTTP(S) 提供也可以。
 
 ### 从源码构建
 

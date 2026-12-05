@@ -18,6 +18,7 @@ impl Harness {
         match action {
             Action::List => Ok(self.pane_report()),
             Action::Read { pane, max_chars } => self.read_pane(pane, max_chars),
+            Action::Input { pane, text, submit } => self.input_terminal(pane, &text, submit),
             Action::Open {
                 view,
                 target,
@@ -117,6 +118,42 @@ impl Harness {
             PaneContent::ImageGuide => "图片适配器指南".into(),
             PaneContent::DocGuide => "文档适配器指南".into(),
         }
+    }
+
+    /// Writes model text into an existing terminal tab. The live session is
+    /// created only when the tab has been rendered, so opening and typing in
+    /// the same frame returns a retryable message instead of starting a PTY.
+    fn input_terminal(
+        &mut self,
+        pane: Option<u64>,
+        text: &str,
+        submit: bool,
+    ) -> Result<String, String> {
+        let id = self.resolve_pane(pane)?;
+        let content = self
+            .panes
+            .content_of(id)
+            .ok_or_else(|| format!("pane id={id} 不存在"))?;
+        if content != PaneContent::Terminal {
+            return Err(format!(
+                "input 只适用于 terminal，pane id={id} 是 {}",
+                view_name(&content)
+            ));
+        }
+        let session = self
+            .terminals
+            .get_mut(&id)
+            .ok_or_else(|| "终端视图已打开，但连接尚未建立；请等待终端渲染后重试".to_owned())?;
+        session.send_input(text, submit)?;
+        let suffix = if submit {
+            "，已按 Enter 提交"
+        } else {
+            "，未按 Enter"
+        };
+        Ok(format!(
+            "已向 pane id={id} 的终端写入 {} 字节{suffix}。终端输出会异步到达，请稍后用 read 查看。",
+            text.len()
+        ))
     }
 
     fn read_pane(&mut self, pane: Option<u64>, max_chars: usize) -> Result<String, String> {

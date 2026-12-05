@@ -22,7 +22,7 @@ Ziel is one egui application with two entry points: a native Linux window throug
 
 - **Chat and workspaces** — Chat sessions, named workspaces, hierarchy nodes with prompts and subfolders, Git worktrees, branch/fork, merge, archive/restore, User memory, and per-workspace memory.
 - **Models** — OpenAI-compatible endpoints with `/models` discovery and per-endpoint caches, per-session model/thinking/permission settings, an optional review model, streaming replies with reasoning previews, cancellation, queued messages, regeneration, and local summary compaction. There is no built-in model catalog; without a connected model, only a clearly labeled local demo exists.
-- **Workspace views** — `egui_dock` panes for conversation, Diff, Usage, Terminal, Files, Markdown/editor, adapter scripts, prompts, and guides. Markdown, LaTeX/STIX math, Mermaid diagrams, code highlighting, local completion, and a file tree.
+- **Workspace views** — `egui_dock` panes for conversation, Diff, Usage, Terminal, Files, Markdown/editor, adapter scripts, prompts, and guides. Terminal panes use a local PTY or a user-configured `wss://` gateway; once connected, the model can read the visible viewport and type or submit commands through `harness_pane`. Markdown, LaTeX/STIX math, Mermaid diagrams, code highlighting, local completion, and a file tree.
 - **Attachments and providers** — Magic-number classification for text, images, and documents; provider document parsing, local PDF/DOCX/PPTX extraction, image understanding fallback, and editable Rhai adapters for web search, vision, voice, and documents. Networking stays in Rust.
 - **Native tools** — Permission-tiered `read_file`/`write_file`/`glob`/`grep`/`apply_patch`/`shell` inside the workspace, plus an opt-in `agent-desktop` bridge. The Web build registers none of these.
 - **Interface** — Six themes, UI font sizing, Chinese/English dictionaries with locale-based first-run language, AccessKit/AT-SPI semantics and a Web ARIA mirror, keyboard shortcuts, notifications, and a resizable sidebar.
@@ -44,12 +44,13 @@ Build with Rust **1.97.1+** (`rig 0.47.1` sets the floor; edition 2024 and let c
 - API keys are plaintext TOML (0600 on Linux, current-tab storage on Web).
 - The native `shell` tool is not sandboxed; the opt-in desktop tool can read screenshots/window content and control applications.
 - No hosted inference, built-in model catalog, telemetry, auto-update, or account system.
-- The Web bundle is large; release builds use size optimizations and `wasm-opt`, but it is still heavier than the native binary.
+- The Web HTML embeds a large wasm payload; release builds use size optimization and gzip, but startup and download are still heavier than the native binary.
 - Provider adapters, voice/image/document fallbacks, and desktop automation are experimental.
+- When pane control is available and the session permission is Auto or Full control, the model can type into an already-connected terminal and press Enter; only connect trusted shells and gateways.
 
 ## Quick start
 
-Prebuilt alpha artifacts are attached to [Releases](../../releases). Each release includes a Linux tarball, a Web bundle, and `SHA256SUMS.txt`; verify the checksum before use.
+Prebuilt alpha artifacts are attached to [Releases](../../releases). Each release includes a Linux tarball, a self-contained Web HTML file, and `SHA256SUMS.txt`; verify the checksum before use.
 
 ### Linux
 
@@ -61,12 +62,7 @@ cd ziel-<version>-x86_64-unknown-linux-gnu
 
 ### Web
 
-```sh
-unzip ziel-<version>-web.zip -d ziel-web
-python3 -m http.server 8080 --directory ziel-web
-```
-
-Open `http://127.0.0.1:8080/` and serve the directory over HTTP(S), not `file://`.
+Download `ziel-<version>-web.html` and open it in a browser. The file contains the JavaScript, wasm, and license notices, so no extra files, zip extraction, or server is required. Serving it over HTTP(S) also works.
 
 ### Build from source
 

@@ -101,6 +101,31 @@ fn open_read_close_and_move_work_on_non_conversation_panes() {
 
 #[cfg_attr(not(target_arch = "wasm32"), test)]
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+fn terminal_input_requires_a_terminal_and_a_live_session() {
+    let ctx = eframe::egui::Context::default();
+    let mut app = test_app(&ctx);
+    let error = app
+        .run_pane_action(Action::Input {
+            pane: Some(1),
+            text: "ls".into(),
+            submit: true,
+        })
+        .unwrap_err();
+    assert!(error.contains("terminal"), "unexpected error: {error}");
+
+    let terminal = open_terminal(&mut app);
+    let error = app
+        .run_pane_action(Action::Input {
+            pane: Some(terminal),
+            text: "ls".into(),
+            submit: true,
+        })
+        .unwrap_err();
+    assert!(error.contains("连接尚未建立"), "unexpected error: {error}");
+}
+
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
 fn files_views_open_repeatedly_and_duplicate_views_may_be_replaced() {
     let ctx = eframe::egui::Context::default();
     let mut app = test_app(&ctx);
@@ -272,6 +297,50 @@ fn tool_args_parse_natural_actions_and_reject_protected_or_escaping_views() {
         }
     ));
 
+    let input = ToolArgs {
+        action: "input".into(),
+        pane: Some(3),
+        text: Some("printf hi\\n".into()),
+        ..empty_args()
+    }
+    .into_action()
+    .unwrap();
+    assert_eq!(
+        input,
+        Action::Input {
+            pane: Some(3),
+            text: "printf hi\\n".into(),
+            submit: true,
+        }
+    );
+
+    let typed = ToolArgs {
+        action: "type".into(),
+        text: Some("partial".into()),
+        submit: Some(false),
+        ..empty_args()
+    }
+    .into_action()
+    .unwrap();
+    assert!(matches!(typed, Action::Input { submit: false, .. }));
+
+    let error = ToolArgs {
+        action: "input".into(),
+        ..empty_args()
+    }
+    .into_action()
+    .unwrap_err();
+    assert!(error.contains("text"));
+
+    let error = ToolArgs {
+        action: "input".into(),
+        text: Some("x".repeat(MAX_INPUT_BYTES + 1)),
+        ..empty_args()
+    }
+    .into_action()
+    .unwrap_err();
+    assert!(error.contains("过长"));
+
     let error = ToolArgs {
         action: "open".into(),
         view: Some("conversation".into()),
@@ -314,6 +383,8 @@ fn empty_args() -> ToolArgs {
         placement: None,
         direction: None,
         max_chars: None,
+        text: None,
+        submit: None,
     }
 }
 
