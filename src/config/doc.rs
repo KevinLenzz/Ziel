@@ -79,9 +79,13 @@ fn default_version() -> u32 {
     VERSION
 }
 
+fn default_language() -> Lang {
+    Lang::detect()
+}
+
 #[derive(Serialize, Deserialize)]
 pub(crate) struct Ui {
-    #[serde(default)]
+    #[serde(default = "default_language")]
     pub language: Lang,
     #[serde(default)]
     pub theme: ThemeKind,
@@ -100,7 +104,7 @@ pub(crate) struct Ui {
 impl Default for Ui {
     fn default() -> Self {
         Self {
-            language: Lang::default(),
+            language: default_language(),
             theme: ThemeKind::default(),
             light_theme: default_light_theme(),
             dark_theme: default_dark_theme(),

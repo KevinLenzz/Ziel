@@ -12,6 +12,61 @@ pub(crate) enum Lang {
     En,
 }
 
+impl Lang {
+    /// Maps a system or browser locale to a supported UI language. Chinese
+    /// locales (`zh_CN.UTF-8`, `zh-Hans-CN`, ...) select Chinese; every other
+    /// locale, including the `C`/`POSIX` fallback, selects English.
+    pub(crate) fn from_locale(locale: &str) -> Self {
+        if locale.trim().to_ascii_lowercase().starts_with("zh") {
+            Self::Zh
+        } else {
+            Self::En
+        }
+    }
+
+    /// Default for a fresh profile. Existing `Book`/TOML language choices win;
+    /// this is consulted only when no persisted language exists. Tests use a
+    /// deterministic Chinese fallback so layout assertions do not depend on the
+    /// developer machine's locale.
+    pub(crate) fn detect() -> Self {
+        #[cfg(test)]
+        {
+            Self::Zh
+        }
+        #[cfg(all(not(test), target_arch = "wasm32"))]
+        {
+            browser_locale().map_or(Self::En, |locale| Self::from_locale(&locale))
+        }
+        #[cfg(all(not(test), not(target_arch = "wasm32")))]
+        {
+            native_locale().map_or(Self::En, |locale| Self::from_locale(&locale))
+        }
+    }
+}
+
+#[cfg(all(not(test), not(target_arch = "wasm32")))]
+fn native_locale() -> Option<String> {
+    ["LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"]
+        .into_iter()
+        .find_map(|key| {
+            std::env::var(key).ok().and_then(|value| {
+                value
+                    .split(':')
+                    .map(str::trim)
+                    .find(|part| !part.is_empty())
+                    .map(str::to_owned)
+            })
+        })
+}
+
+#[cfg(all(not(test), target_arch = "wasm32"))]
+fn browser_locale() -> Option<String> {
+    let navigator = web_sys::window()?.navigator();
+    navigator
+        .language()
+        .or_else(|| navigator.languages().get(0).as_string())
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Key {
     More,

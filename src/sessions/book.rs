@@ -49,7 +49,7 @@ impl Book {
             model_providers: Vec::new(),
             endpoint_base: String::new(),
             endpoint_bases: Vec::new(),
-            language: crate::i18n::Lang::default(),
+            language: crate::i18n::Lang::detect(),
             theme: crate::theme::ThemeKind::default(),
             light_theme: crate::theme::ThemeKind::DefaultLight,
             dark_theme: crate::theme::ThemeKind::DefaultDark,
