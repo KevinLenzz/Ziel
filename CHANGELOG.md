@@ -5,7 +5,9 @@ All notable changes to Ziel are documented here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Ziel is currently in
 the alpha stage; APIs, storage formats, and UI behavior may change before 1.0.
 
-## [Unreleased]
+## [0.1.3] - 2026-12-06
+
+A feature release adding session workflows, command safety, MCP, secret storage, and browser/local-endpoint documentation.
 
 ### Added
 
