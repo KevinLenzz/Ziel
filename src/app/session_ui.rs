@@ -163,7 +163,11 @@ pub(crate) fn restore(
 /// Applies the TOML document before the first UI frame, or creates it from the
 /// loaded book. A parse/validation error keeps the JSON-backed settings and
 /// exposes the rejected text in the editor for repair.
-fn bootstrap_config(book: &mut Book, store: &mut dyn SessionStore, io: ConfigIo) -> ConfigState {
+fn bootstrap_config(
+    book: &mut Book,
+    store: &mut dyn SessionStore,
+    mut io: ConfigIo,
+) -> ConfigState {
     let language = book.language;
     let fallback = Document::from_book(book).to_toml().unwrap_or_default();
     match io.read() {
@@ -174,7 +178,29 @@ fn bootstrap_config(book: &mut Book, store: &mut dyn SessionStore, io: ConfigIo)
                     state.error = Some(error);
                     return state;
                 }
-                let mut state = ConfigState::new(io, text);
+                // Legacy files contain plaintext keys. Rewrite once with
+                // keyring/memory references, leaving comments behind only for
+                // this explicit migration.
+                let editor = if crate::secrets::contains_inline_secret(&text) {
+                    match Document::from_book(book).to_toml() {
+                        Ok(serialized) => {
+                            if let Err(error) = io.write(&serialized) {
+                                let mut state = ConfigState::new(io, text);
+                                state.error = Some(error);
+                                return state;
+                            }
+                            serialized
+                        }
+                        Err(error) => {
+                            let mut state = ConfigState::new(io, text);
+                            state.error = Some(error);
+                            return state;
+                        }
+                    }
+                } else {
+                    text
+                };
+                let mut state = ConfigState::new(io, editor);
                 state.notice = Some(i18n::t(language, Key::ConfigLoaded).into());
                 state
             }
@@ -183,20 +209,24 @@ fn bootstrap_config(book: &mut Book, store: &mut dyn SessionStore, io: ConfigIo)
                 state.editor = text.clone();
                 state.observed = text;
                 state.error = Some(error);
+                let _ = book.save(store);
                 state
             }
         },
         Ok(None) => {
             let mut state = ConfigState::new(io, fallback.clone());
             match state.io.write(&fallback) {
-                Ok(()) => match state.io.warning() {
-                    Some(reason) => {
-                        state.error = Some(reason.to_owned());
+                Ok(()) => {
+                    let _ = book.save(store);
+                    match state.io.warning() {
+                        Some(reason) => {
+                            state.error = Some(reason.to_owned());
+                        }
+                        None => {
+                            state.notice = Some(i18n::t(language, Key::ConfigGenerated).into());
+                        }
                     }
-                    None => {
-                        state.notice = Some(i18n::t(language, Key::ConfigGenerated).into());
-                    }
-                },
+                }
                 Err(error) => state.error = Some(error),
             }
             state
@@ -204,6 +234,7 @@ fn bootstrap_config(book: &mut Book, store: &mut dyn SessionStore, io: ConfigIo)
         Err(error) => {
             let mut state = ConfigState::new(io, fallback);
             state.error = Some(error);
+            let _ = book.save(store);
             state
         }
     }

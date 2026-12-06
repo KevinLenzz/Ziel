@@ -38,7 +38,7 @@ pub(crate) enum WebKind {
 
 /// One configured provider. The script is stored verbatim in the book so edits
 /// survive restarts and the same adapter can open in the built-in editor.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub(crate) struct WebProvider {
     pub id: u64,
     pub name: String,
@@ -46,6 +46,20 @@ pub(crate) struct WebProvider {
     pub endpoint: String,
     pub api_key: String,
     pub script: String,
+}
+
+impl std::fmt::Debug for WebProvider {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("WebProvider")
+            .field("id", &self.id)
+            .field("name", &self.name)
+            .field("kind", &self.kind)
+            .field("endpoint", &self.endpoint)
+            .field("api_key", &"<redacted>")
+            .field("script", &self.script)
+            .finish()
+    }
 }
 
 impl WebProvider {

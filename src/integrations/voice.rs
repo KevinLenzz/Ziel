@@ -35,13 +35,26 @@ pub(crate) const VOICE_GUIDE: &str = include_str!("../../assets/scripts/voice-ad
 
 /// One configured speech-to-text provider. The script is stored verbatim in the
 /// book so edits survive restarts and the same adapter opens in the editor.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub(crate) struct VoiceProvider {
     pub id: u64,
     pub name: String,
     pub endpoint: String,
     pub api_key: String,
     pub script: String,
+}
+
+impl std::fmt::Debug for VoiceProvider {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("VoiceProvider")
+            .field("id", &self.id)
+            .field("name", &self.name)
+            .field("endpoint", &self.endpoint)
+            .field("api_key", &"<redacted>")
+            .field("script", &self.script)
+            .finish()
+    }
 }
 
 impl VoiceProvider {

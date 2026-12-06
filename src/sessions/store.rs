@@ -576,7 +576,7 @@ mod platform {
             );
             drop(store);
 
-            let reopened = NativeStore::at(root).unwrap();
+            let reopened = NativeStore::at(root.clone()).unwrap();
             let loaded = Book::load(&reopened).unwrap().unwrap();
             assert_eq!(loaded.language, crate::i18n::Lang::En);
             let endpoint = loaded
@@ -584,11 +584,20 @@ mod platform {
                 .unwrap()
                 .endpoint()
                 .unwrap();
-            assert_eq!(endpoint.rig_parts().1, "model-test-key");
-            assert_eq!(loaded.web_providers[0].api_key, "web-test-key");
-            assert_eq!(loaded.voice_providers[0].api_key, "voice-test-key");
-            assert_eq!(loaded.image_providers[0].api_key, "image-test-key");
-            assert_eq!(loaded.doc_providers[0].api_key, "doc-test-key");
+            assert!(endpoint.rig_parts().1.is_empty());
+            // Keys live in the secret store/TOML reference, never in the
+            // metadata snapshot.
+            assert!(
+                fs::read_to_string(root.join("metadata.json"))
+                    .unwrap()
+                    .find("test-key")
+                    .is_none()
+            );
+            assert!(loaded.model_providers[0].api_key.is_empty());
+            assert!(loaded.web_providers[0].api_key.is_empty());
+            assert!(loaded.voice_providers[0].api_key.is_empty());
+            assert!(loaded.image_providers[0].api_key.is_empty());
+            assert!(loaded.doc_providers[0].api_key.is_empty());
         }
 
         #[test]

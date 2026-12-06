@@ -171,6 +171,11 @@ impl Harness {
         // Restore the last session's saved dock before the first frame so a
         // restart shows the same panes instead of a lone conversation pane.
         harness.load_layout_for(harness.selected);
+        #[cfg(not(target_arch = "wasm32"))]
+        if crate::secrets::using_memory_fallback() {
+            harness.status =
+                Notice::Error(i18n::t(harness.book.language, Key::KeyringUnavailable).into());
+        }
         harness
     }
 

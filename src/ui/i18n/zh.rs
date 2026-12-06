@@ -381,8 +381,12 @@ pub(crate) fn t(key: Key) -> &'static str {
         AdapterProviderMissing => "该适配器的提供方已不存在",
         ScriptSaved => "适配脚本已保存",
         ScriptInvalid => "适配脚本校验失败",
+        #[cfg(not(target_arch = "wasm32"))]
+        KeyringUnavailable => {
+            "系统钥匙串不可用；API 密钥只在本次运行的内存中，重启后需要重新输入。请解锁 GNOME Keyring/KWallet 后重试。"
+        }
         WasmSecretsHint => {
-            "设置、密钥和历史仅在当前标签页暂存。浏览器允许时刷新可恢复；关闭标签页后不应依赖恢复。不使用服务器存储。浏览器直接连接你填写的端点（包括本机 localhost），端点需允许页面来源的 CORS。"
+            "设置和历史仅在当前标签页暂存；API 密钥只保存在当前页面内存，刷新或关闭标签页后需要重新输入，不会写入配置或浏览器持久存储。浏览器直接连接你填写的端点（包括本机 localhost），端点需允许页面来源的 CORS。"
         }
         JsWasmOnly => "原生构建不内置 JS 引擎；eval_js 仅在 wasm 构建可用。",
         JsWasmAvailable => "wasm 构建可通过 eval_js 调用在线解析脚本。",

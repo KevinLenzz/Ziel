@@ -22,6 +22,13 @@ impl Harness {
             let state = &mut self.controls.config;
             ui.heading(i18n::t(lang, Key::ConfigTitle));
             ui.label(i18n::t(lang, Key::ConfigHint));
+            #[cfg(not(target_arch = "wasm32"))]
+            if crate::secrets::contains_memory_reference(&state.editor) {
+                ui.colored_label(
+                    ui.visuals().warn_fg_color,
+                    i18n::t(lang, Key::KeyringUnavailable),
+                );
+            }
             ui.weak(format!(
                 "{}: {}",
                 i18n::t(lang, Key::ConfigStorage),
@@ -473,10 +480,17 @@ impl Harness {
     ) -> Result<(), String> {
         let document = Document::parse(text)?;
         document.validate(&self.book)?;
-        if write {
-            self.controls.config.io.write(text)?;
-        }
         document.apply(&mut self.book)?;
+        // A user may paste a plaintext key into the editor. Apply it to the
+        // live book, then persist only a keyring/memory reference.
+        let serialized = if crate::secrets::contains_inline_secret(text) {
+            Document::from_book(&self.book).to_toml()?
+        } else {
+            text.to_owned()
+        };
+        if write {
+            self.controls.config.io.write(&serialized)?;
+        }
         self.persist_state_only();
         self.after_config_change(ctx);
         Ok(())
@@ -508,12 +522,24 @@ impl Harness {
         ctx.request_repaint();
     }
 
+    fn normalized_config_text(&self, text: &str) -> String {
+        if crate::secrets::contains_inline_secret(text) {
+            Document::from_book(&self.book)
+                .to_toml()
+                .unwrap_or_else(|_| text.to_owned())
+        } else {
+            text.to_owned()
+        }
+    }
+
     pub(crate) fn save_config_from_editor(&mut self, ctx: &egui::Context) {
         let lang = self.book.language;
         let text = self.controls.config.editor.clone();
         match self.install_config(&text, true, ctx) {
             Ok(()) => {
-                self.controls.config.mark_applied(text);
+                let applied = self.normalized_config_text(&text);
+                self.controls.config.editor = applied.clone();
+                self.controls.config.mark_applied(applied);
                 self.controls.config.ai = None;
                 self.controls.config.notice = Some(i18n::t(lang, Key::ConfigSaved).into());
                 self.status = Notice::Text(i18n::t(lang, Key::ConfigSaved).into());
@@ -562,7 +588,15 @@ impl Harness {
         let lang = self.book.language;
         match self.install_config(&text, false, ctx) {
             Ok(()) => {
-                self.controls.config.mark_applied(text);
+                let applied = self.normalized_config_text(&text);
+                if applied != text
+                    && let Err(error) = self.controls.config.io.write(&applied)
+                {
+                    self.controls.config.error = Some(error);
+                    return;
+                }
+                self.controls.config.editor = applied.clone();
+                self.controls.config.mark_applied(applied);
                 self.controls.config.notice = Some(i18n::t(lang, Key::ConfigReloaded).into());
                 self.status = Notice::Text(i18n::t(lang, Key::ConfigReloaded).into());
             }

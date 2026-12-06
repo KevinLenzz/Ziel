@@ -785,9 +785,10 @@ fn model_cache_is_namespaced_and_survives_reload() {
         .unwrap()
         .endpoint()
         .unwrap();
-    assert_eq!(
-        endpoint.rig_parts(),
-        (model.key.provider.clone(), "endpoint-test-key".into())
+    assert_eq!(endpoint.rig_parts().0, model.key.provider);
+    assert!(
+        endpoint.rig_parts().1.is_empty(),
+        "metadata must not persist API keys"
     );
     assert!(book.model_provider("https://other.invalid/v1").is_none());
     assert!(book.cached_models("https://other.invalid/v1").is_empty());
@@ -838,7 +839,7 @@ fn old_theme_metadata_infers_sidebar_toggle_themes() {
 
 #[cfg_attr(not(target_arch = "wasm32"), test)]
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
-fn voice_providers_and_language_survive_reload() {
+fn voice_provider_scripts_and_language_survive_reload_without_metadata_keys() {
     let mut book = Book::demo(&["general"]);
     book.voice_language = "zh".into();
     book.voice_providers[0].api_key = "secret-key".into();
@@ -848,7 +849,7 @@ fn voice_providers_and_language_survive_reload() {
     let loaded = Book::load(&*store).unwrap().unwrap();
     assert_eq!(loaded.voice_language, "zh");
     assert_eq!(loaded.voice_providers.len(), book.voice_providers.len());
-    assert_eq!(loaded.voice_providers[0].api_key, "secret-key");
+    assert!(loaded.voice_providers[0].api_key.is_empty());
     assert_eq!(
         loaded.voice_providers[0].script,
         book.voice_providers[0].script

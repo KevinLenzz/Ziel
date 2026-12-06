@@ -388,6 +388,8 @@ pub(crate) enum Key {
     ScriptSaved,
     ScriptInvalid,
     WasmSecretsHint,
+    #[cfg(not(target_arch = "wasm32"))]
+    KeyringUnavailable,
     JsWasmOnly,
     JsWasmAvailable,
     VoiceLanguage,

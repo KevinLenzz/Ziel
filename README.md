@@ -41,7 +41,7 @@ Build with Rust **1.97.1+** (`rig 0.47.1` sets the floor; edition 2024 and let c
 
 - Alpha quality; no compatibility guarantee for config, metadata, or session files before 1.0.
 - Release binaries are not code-signed; verify `SHA256SUMS.txt`.
-- API keys are plaintext TOML (0600 on Linux, current-tab storage on Web).
+- API keys are not stored in TOML or metadata. Linux uses the system keyring (Secret Service/KWallet) with `keyring:` references; Web keeps keys only in page memory with `memory:` references and asks again after refresh.
 - The native `shell` tool is not sandboxed; the opt-in desktop tool can read screenshots/window content and control applications.
 - No hosted inference, built-in model catalog, telemetry, auto-update, or account system.
 - The Web HTML embeds a large wasm payload; release builds use size optimization and gzip, but startup and download are still heavier than the native binary.

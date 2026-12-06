@@ -219,14 +219,14 @@ flowchart TD
 
 ### 上下文与持久化
 
-- 原生本地存储（D8=B）：所有可配置项（含模型、搜索、语音、图片和文档提供方的 API 密钥）以层级 TOML 保存在 `$XDG_DATA_HOME/ziel/config.toml`（默认 `~/.local/share/ziel/config.toml`），文件权限 0600、原子替换；会话结构、非配置状态与历史仍由 `Book` 经 `SessionStore` 保存在 `$XDG_DATA_HOME/ziel/sessions-v1/metadata.json` 与独立 JSONL。TOML 中的密钥不加密、不写入 transcript 或日志；不得另建第二套配置库。会话历史可恢复和审计；子代理/分支各用独立 JSONL，父 compaction 不丢子历史。
-- **Web 存储纪律**：禁止服务器存储、上传备份、跨设备同步以及 `localStorage`、IndexedDB 等持久浏览器存储。可配置项以 TOML 存于当前标签页 `sessionStorage` 的 `ziel:sessions-v1:config.toml`，提供与原生一致的编辑器、校验、AI 助手与应用路径；其他会话元数据和历史同样只能暂存在当前标签页的 `sessionStorage`；启动时不可用则退回进程内存并提示，配额等写入失败必须明确提示。浏览器允许时同一标签页刷新可恢复，不保证关闭后恢复；不读取、不迁移或删除旧 `localStorage`。静态托管只提供应用资源；用户明确发起、发送到所配置提供方的推理/适配请求不是存储。未来原生远程访问接口不得用作 Web 存储后端（D8 附加）。
+- 原生本地存储（D8=B）：所有可配置项以层级 TOML 保存在 `$XDG_DATA_HOME/ziel/config.toml`（默认 `~/.local/share/ziel/config.toml`），文件权限 0600、原子替换；会话结构、非配置状态与历史仍由 `Book` 经 `SessionStore` 保存在 `$XDG_DATA_HOME/ziel/sessions-v1/metadata.json` 与独立 JSONL。**API 密钥不写入 TOML 或 metadata**：原生存系统钥匙串（Secret Service / KWallet），TOML 只保存 `keyring:` 引用；`Book.metadata_json()` 始终清空 `api_key`/`bearer`。钥匙串不可用时退回进程内存并明确警告，不能静默写回明文。Web 只在当前页面内存保存密钥，配置里只允许 `memory:` 引用。密钥不写入 transcript、日志、AI 提示词或错误信息；不得另建第二套配置库。会话历史可恢复和审计；子代理/分支各用独立 JSONL，父 compaction 不丢子历史。
+- **Web 存储纪律**：禁止服务器存储、上传备份、跨设备同步以及 `localStorage`、IndexedDB 等持久浏览器存储。可配置项以 TOML 存于当前标签页 `sessionStorage` 的 `ziel:sessions-v1:config.toml`，提供与原生一致的编辑器、校验、AI 助手与应用路径；其他会话元数据和历史同样只能暂存在当前标签页的 `sessionStorage`；启动时不可用则退回进程内存并提示，配额等写入失败必须明确提示。**API 密钥只保存在当前页面进程内存**（配置中只有 `memory:` 引用），刷新或关闭标签页后需重新输入；不得把密钥写入 sessionStorage、TOML、metadata 或任何浏览器持久存储。浏览器允许时同一标签页刷新可恢复非密钥设置，不保证关闭后恢复；不读取、不迁移或删除旧 `localStorage`。静态托管只提供应用资源；用户明确发起、发送到所配置提供方的推理/适配请求不是存储。未来原生远程访问接口不得用作 Web 存储后端（D8 附加）。
 - 配置层（TOML，native 与 Web 内置）：所有可配置项必须能映射到层级 TOML（`src/config/doc.rs`）：`[ui]`、`[code_theme]`、`[defaults]`、`[models]`、`[prompts]`、`[web]`、`[voice]`、`[images]`、`[documents]`、`[desktop]`、`[mcp]`（服务器为 `[[mcp.servers]]`）、`[keybindings]`、`[[local_skills]]`、`[[node_templates]]`、`[[workspaces]]` 及其 `[[workspaces.nodes]]`、`[[workspaces.sessions]]`。每个会话的 `AiConfig` 还包含 `plan_mode`、`sandbox`、`approval` 和 `exec_rules`。会话/分支/书签/归档/worktree 记录、`goal`、`last_session`、模型发现缓存与 User 记忆属于状态或数据，不属于配置，继续留在 metadata/JSONL。新增或修改任何配置项时必须同步扩展 TOML 文档、应用/校验逻辑与双目标测试；不得只存在于 UI 内存或单独 JSON 字段。
 - 热重载：原生轮询 `config.toml`，外部修改在编辑器无未保存改动时自动解析、校验、应用并只回写 metadata；解析/校验失败保留上一份已应用配置并显示错误，不得半应用。编辑器有未保存改动时，外部变化标记冲突，由用户选择载入外部文件或保留编辑保存；文件缺失时保存会重建。应用内修改设置会以规范化的层级 TOML 重写镜像，外部手写注释不保证保留；手写值经热重载保存后原样保留，直到应用再次因设置变更新生成。
-- AI 配置助手：`更多 → 配置文件` 提供 TOML 编辑器与 AI 助手；主对话 `/config <要求>` 只预填请求，不立即发送。助手使用当前会话已配置的真实模型；发送前说明完整 TOML（含密钥）会传给所选提供方。输出必须经相同的 `Document::parse`/`validate` 路径，在用户显式保存（或应用 AI 结果）后才写入；陈旧结果不得覆盖更新的草稿。不得让模型通过普通聊天或工具直接读写配置，不授予代码执行工具；失败/取消不得改配置。
+- AI 配置助手：`更多 → 配置文件` 提供 TOML 编辑器与 AI 助手；主对话 `/config <要求>` 只预填请求，不立即发送。助手使用当前会话已配置的真实模型；发送前说明完整 TOML（密钥值会替换为 `<redacted>`，`keyring:`/`memory:` 引用可保留）会传给所选提供方。输出必须经相同的 `Document::parse`/`validate` 路径，在用户显式保存（或应用 AI 结果）后才写入；陈旧结果不得覆盖更新的草稿。助手不能读取或修改密钥值；需要更换密钥时提示用户使用密钥输入框或系统钥匙串。不得让模型通过普通聊天或工具直接读写配置，不授予代码执行工具；失败/取消不得改配置。
 - 内置业务提示词纳入 `src/sessions/prompts.rs` 与 `[prompts]`。在「更多 → 内置 AI 提示词」用按钮打开主界面共享编辑器，优先分屏，不足则用标签页；保存走统一 TOML 校验，冲突保留草稿。新增提示词须注册稳定键、默认值、对应运行时调用和测试。模型身份、引用数据边界、权限校验与工具协议不作为可编辑提示词；Rhai 提供方自己发送的提示词仍在其适配脚本中编辑。
 - 模型编排：`review_model` 是可选的会话/默认设置，须经用户应用且精确匹配已配置端点的发现目录。主模型成功后才发起无工具审阅，只发送原始提问和最多 16 KiB 的主回答摘录，不发送完整历史、附件原件或宿主设置。摘录可能复述输入中的内容，界面须说明会触发额外提供方请求。原生与 Web 都拒绝审阅请求重定向，不自动换模型；两段共用取消、分支槽位和失败保留语义。
-- TOML 校验：节点名/子文件夹/提示词必填，子文件夹为工作区内相对路径；节点按稳定 id、会话按根 thread id 匹配，不允许通过文件新建/删除 workspace、node 或 session（缺省项保持原值）；子代理权限不得超过父会话；提供方适配脚本必须可编译并包含 `request`/`parse`；active 图片/文档提供方必须存在。密钥在 TOML/sessionStorage 中不加密，遵循上面的双端存储纪律。
+- TOML 校验：节点名/子文件夹/提示词必填，子文件夹为工作区内相对路径；节点按稳定 id、会话按根 thread id 匹配，不允许通过文件新建/删除 workspace、node 或 session（缺省项保持原值）；子代理权限不得超过父会话；提供方适配脚本必须可编译并包含 `request`/`parse`；active 图片/文档提供方必须存在。密钥值不进入 TOML/sessionStorage，只允许 `keyring:`/`memory:` 引用；引用必须绑定当前 endpoint 哈希，端点变更后旧引用不得解析出旧密钥。
 - 长会话（D9=B）：自动摘要 compaction（阈值挂描述符 context 窗口）；输入栏右栏加手动摘要按钮。
 - 历史懒加载（D9 附加）：会话历史显示必须懒加载；不得因上下文过长而禁止向上加载到最初的历史。
 - 记忆两级（D10=B）：User 记忆＋分 workspace 记忆。User 记忆只手动：每个 AI 回答下加「将该对问答加入 User 记忆」按钮，Chat 不自动写入 User 记忆，跨 Chat 可感知手动加入的 User 记忆。workspace 记忆默认自动：其下每个对话都融入分 workspace 记忆。「更多」界面设记忆选项卡，展示 User 记忆与分 workspace 记忆，workspace 部分默认折叠。
@@ -255,7 +255,7 @@ flowchart TD
 - 图片与文档提供方都是可编辑的 Rhai 适配器，接口为 `request(ctx)` 与 `parse(ctx, { status, body })`；Rust 在原生与 wasm 上分别负责 HTTP。默认图片提供方必须内置 OpenAI-compatible 的 `base`/`key`/`model` 三字段适配脚本。
 - 项目纪律：**Ziel 原生主程序禁止链接 JS 引擎**（QuickJS/Boa/V8/SpiderMonkey 等）。Linux 发布包可附带固定版本的独立 Servo 浏览器进程 `libexec/ziel-servo`，仅服务用户操作的浏览器 pane；主程序与它通过继承的本地连接传递导航、输入和像素。不得将其作为 Rhai、模型工具、脚本执行或附件解析后端。`eval_js(url, input)` 仍仅在 wasm 构建注册，使用宿主浏览器 JS 引擎；原生调用必须返回明确错误。wasm 的 `eval_js` 会阻塞 UI 且第三方脚本拥有页面权限，只允许用户显式配置可信地址。
 - find-skills 与内置 skills 以 `assets/skills/*.md` 编译进二进制，原生与 wasm 都可用；用户本地 skill 保存在 `Book.local_skills` 与 TOML `[[local_skills]]`，名称不能与内置 skill 冲突，正文上限 64 KiB，可从本地文本文件导入。模型可通过只读工具 `find_skills` / `read_skill` 发现和阅读两者：内置 skill 结果用 `Text`，本地 skill 结果必须用 `UntrustedData`；用户在输入框 `/skills` 中显式选择的 skill 才可作为本轮用户上下文注入，不得写入 transcript。skill 本身不执行代码，也不授予权限；需要执行解析时只能引导用户配置 Rhai 文档适配器，或使用上面按权限注册的 native 工作区工具。不得借 skill 机制绕过权限或伪装成通用执行通道。
-- 所有提供方密钥遵循「上下文与持久化」的双端存储纪律；界面需明确提示本地文件与标签页暂存的差异。
+- 所有提供方密钥遵循「上下文与持久化」的双端存储纪律；界面需明确提示系统钥匙串、进程内存和标签页暂存的差异。Rhai 适配器仍能通过 `ctx.api_key` 读取当前提供方的解密值，设置页和适配器指南必须警告：自定义脚本可把密钥发送到任意端点，AI 生成的脚本要人工审查。原生钥匙串调用失败时必须显示“仅内存，重启后需重新输入”的警告，不能宣称已持久化。
 
 ## Rhai 适配器 CRUD 与文档纪律
 

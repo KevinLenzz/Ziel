@@ -418,6 +418,10 @@ dependencies, including SpiderMonkey, and `licenses/servo/MPL-2.0.txt`.
 - **jni-sys-macros 0.4.1** — MIT OR Apache-2.0 — Robert Bragg <robert@sixbynine.org>
 - **jobserver 0.1.35** — MIT OR Apache-2.0 — Copyright (c) 2014 Alex Crichton
 - **js-sys 0.3.107** — MIT OR Apache-2.0 — Copyright (c) 2014 Alex Crichton
+- **keyring 4.2.0** — MIT OR Apache-2.0 — Daniel Brotsky <dev@brotsky.com>
+- **keyring-core 1.1.0** — MIT OR Apache-2.0 — Daniel Brotsky <dev@brotsky.com>
+- **secret-service 5.2.0** — MIT OR Apache-2.0 — Walther Chen <walther.chen@gmail.com>
+- **zbus-secret-service-keyring-store 1.0.1** — MIT OR Apache-2.0 — Daniel Brotsky <dev@brotsky.com>
 - **jsonb 0.5.6** — Apache-2.0 — Databend Authors <opensource@datafuselabs.com>
 - **kanaria 0.2.0** — MIT — osamu <46447427+sam-osamu@users.noreply.github.com>
 - **khronos-egl 6.0.0** — MIT/Apache-2.0 — Timothée Haudebourg <author@haudebourg.net>; Sean Kerr <sean@metatomic.io>

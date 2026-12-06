@@ -41,6 +41,18 @@ the alpha stage; APIs, storage formats, and UI behavior may change before 1.0.
   from a local text/Markdown file, and are returned to the model as untrusted
   data.
 
+### Security
+
+- API keys are no longer written to `config.toml` or `metadata.json`. The
+  native build stores them in the system keyring and persists only
+  `keyring:` references; Web keeps them in page memory and persists only
+  `memory:` references, so a refresh requires re-entering them. Migrating an
+  old plaintext file rewrites it once and clears the metadata copy.
+- The AI configuration assistant receives `<redacted>` instead of key values.
+  Provider/Rhai debug output redacts keys, and endpoint changes invalidate the
+  old reference; a missing or locked keyring falls back to memory with an
+  explicit warning instead of silently writing plaintext.
+
 ### Changed
 
 - The Web build now documents and labels its direct local-endpoint model:

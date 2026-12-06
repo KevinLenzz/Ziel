@@ -447,7 +447,7 @@ fn clean_text(text: &str, budget: usize) -> String {
 
 /// One configured document-parsing provider. Scripts are stored verbatim in the
 /// book; keys are persisted natively and kept in `sessionStorage` on wasm.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub(crate) struct DocProvider {
     pub id: u64,
     pub name: String,
@@ -459,6 +459,21 @@ pub(crate) struct DocProvider {
     #[serde(default)]
     pub extensions: String,
     pub script: String,
+}
+
+impl std::fmt::Debug for DocProvider {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("DocProvider")
+            .field("id", &self.id)
+            .field("name", &self.name)
+            .field("endpoint", &self.endpoint)
+            .field("api_key", &"<redacted>")
+            .field("model", &self.model)
+            .field("extensions", &self.extensions)
+            .field("script", &self.script)
+            .finish()
+    }
 }
 
 impl DocProvider {

@@ -555,6 +555,7 @@ impl Harness {
                 crate::widgets::settings_card(ui, |ui| {
                     ui.strong(format!("{} {}", i18n::t(lang, Key::Provider), index + 1));
                     let previous_id = provider.endpoint_id();
+                    let previous_base = provider.base.clone();
                     let base_changed =
                         labeled_input(ui, i18n::t(lang, Key::ModelBaseUrl), |ui, label_id| {
                             let response = ui.add(
@@ -573,6 +574,11 @@ impl Harness {
                         endpoints_changed = true;
                         if let Some(id) = previous_id {
                             // Retyping a destination must not silently transfer its credentials.
+                            crate::secrets::forget(
+                                "model",
+                                &crate::secrets::stable_id(&previous_base),
+                                &previous_base,
+                            );
                             provider.api_key.clear();
                             self.controls.discoveries.remove(&id);
                         }
@@ -614,6 +620,11 @@ impl Harness {
         }
         if let Some(index) = remove {
             let removed = self.book.model_providers.remove(index);
+            crate::secrets::forget(
+                "model",
+                &crate::secrets::stable_id(&removed.base),
+                &removed.base,
+            );
             if let Some(id) = removed.endpoint_id() {
                 self.controls.discoveries.remove(&id);
                 if !self

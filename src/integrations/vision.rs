@@ -87,7 +87,7 @@ impl ImageInput {
 }
 
 /// One configured image-recognition provider.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub(crate) struct ImageProvider {
     pub id: u64,
     pub name: String,
@@ -96,6 +96,20 @@ pub(crate) struct ImageProvider {
     pub api_key: String,
     pub model: String,
     pub script: String,
+}
+
+impl std::fmt::Debug for ImageProvider {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("ImageProvider")
+            .field("id", &self.id)
+            .field("name", &self.name)
+            .field("endpoint", &self.endpoint)
+            .field("api_key", &"<redacted>")
+            .field("model", &self.model)
+            .field("script", &self.script)
+            .finish()
+    }
 }
 
 impl ImageProvider {

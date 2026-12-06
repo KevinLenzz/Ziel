@@ -1,6 +1,29 @@
 use super::context::excerpt;
 use super::*;
 
+/// Removes secret-bearing fields from the metadata JSON view. The live `Book`
+/// keeps values in memory for requests; only the persisted snapshot is cleared.
+fn clear_secret_fields(value: &mut serde_json::Value) {
+    match value {
+        serde_json::Value::Object(map) => {
+            for key in ["api_key", "bearer"] {
+                if map.contains_key(key) {
+                    map.insert(key.into(), serde_json::Value::String(String::new()));
+                }
+            }
+            for child in map.values_mut() {
+                clear_secret_fields(child);
+            }
+        }
+        serde_json::Value::Array(rows) => {
+            for child in rows {
+                clear_secret_fields(child);
+            }
+        }
+        _ => {}
+    }
+}
+
 /// The permanent Chat container. Index 0 is part of the book format; a fresh
 /// profile has no named workspace, but this row always exists.
 fn chat_workspace() -> Workspace {
@@ -373,8 +396,16 @@ impl Book {
 
     /// Credentials and settings share one snapshot. The storage boundary is
     /// private files on Linux, or the tab's sessionStorage / memory on Web.
+    /// API keys are cleared in this snapshot; the TOML document stores only
+    /// keyring/memory references, and the live values stay in memory.
     pub fn save(&self, store: &mut dyn SessionStore) -> Result<(), String> {
-        store.save_metadata(&serde_json::to_string(self).map_err(|e| e.to_string())?)
+        store.save_metadata(&self.metadata_json()?)
+    }
+
+    pub(crate) fn metadata_json(&self) -> Result<String, String> {
+        let mut value = serde_json::to_value(self).map_err(|error| error.to_string())?;
+        clear_secret_fields(&mut value);
+        serde_json::to_string(&value).map_err(|error| error.to_string())
     }
 
     /// Plain indices of the sessions that a permanent deletion would remove.

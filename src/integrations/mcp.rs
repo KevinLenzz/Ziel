@@ -31,7 +31,7 @@ const MAX_RESULT_BYTES: usize = 128 * 1024;
 #[cfg(not(target_arch = "wasm32"))]
 const STDIO_TIMEOUT: Duration = Duration::from_secs(20);
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub(crate) struct McpServer {
     pub id: u64,
@@ -46,6 +46,22 @@ pub(crate) struct McpServer {
     /// Read-only servers may be called from Plan/AcceptEdits sessions. Others
     /// require Auto/FullControl, matching the shell tool's trust tier.
     pub read_only: bool,
+}
+
+impl std::fmt::Debug for McpServer {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("McpServer")
+            .field("id", &self.id)
+            .field("name", &self.name)
+            .field("enabled", &self.enabled)
+            .field("command", &self.command)
+            .field("args", &self.args)
+            .field("url", &self.url)
+            .field("bearer", &"<redacted>")
+            .field("read_only", &self.read_only)
+            .finish()
+    }
 }
 
 impl McpServer {

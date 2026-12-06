@@ -417,8 +417,12 @@ pub(crate) fn t(key: Key) -> &'static str {
         AdapterProviderMissing => "This adapter's provider no longer exists",
         ScriptSaved => "Adapter script saved",
         ScriptInvalid => "Adapter script validation failed",
+        #[cfg(not(target_arch = "wasm32"))]
+        KeyringUnavailable => {
+            "The system keyring is unavailable; API keys are kept only in process memory for this run and must be re-entered after restart. Unlock GNOME Keyring/KWallet and retry."
+        }
         WasmSecretsHint => {
-            "Settings, keys, and history are kept only for this tab. Reloading restores them if the browser permits. Do not rely on recovery after closing the tab. There is no server storage. The browser connects directly to the endpoints you enter (including localhost); each endpoint must allow CORS from this page."
+            "Settings and history are kept only for this tab. API keys live only in this page's memory and must be re-entered after reload or close; they are never written to config or persistent browser storage. The browser connects directly to the endpoints you enter (including localhost); each endpoint must allow CORS from this page."
         }
         JsWasmOnly => {
             "Native builds contain no JS engine; eval_js is only available in the wasm build."

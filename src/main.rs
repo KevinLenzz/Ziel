@@ -48,6 +48,7 @@ mod dock;
 mod integrations;
 mod provider;
 mod render;
+mod secrets;
 
 mod sessions;
 mod ui;

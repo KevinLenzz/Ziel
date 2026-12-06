@@ -41,7 +41,7 @@ Ziel 是同一个 egui 应用的两个入口：Linux 通过 `eframe::run_native`
 
 - Alpha 质量；1.0 前不保证配置、元数据或会话文件的兼容性。
 - 发布二进制未签名；运行前请核对 `SHA256SUMS.txt`。
-- API 密钥以明文 TOML 保存（Linux 权限 0600；Web 为当前标签页存储）。
+- API 密钥不写入 TOML 或 metadata。Linux 使用系统钥匙串（Secret Service/KWallet），配置中只有 `keyring:` 引用；Web 只在当前页面内存保存，配置中只有 `memory:` 引用，刷新后需重新输入。
 - 原生 `shell` 工具不沙箱；可选的桌面工具可读取截图/窗口内容并控制应用。
 - 没有托管推理、内置模型目录、遥测、自动更新或账号系统。
 - Web 包体较大；发布构建会做体积优化与 gzip 压缩，但下载与启动仍比原生二进制更重。

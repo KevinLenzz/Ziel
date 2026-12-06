@@ -212,27 +212,105 @@ impl Document {
             code_theme: book.code_theme,
             defaults: book.default_config.clone(),
             models: Models {
-                providers: book.model_providers.clone(),
+                providers: book
+                    .model_providers
+                    .iter()
+                    .cloned()
+                    .map(|mut provider| {
+                        provider.api_key = crate::secrets::reference_for(
+                            "model",
+                            &crate::secrets::stable_id(&provider.base),
+                            &provider.base,
+                            &provider.api_key,
+                        );
+                        provider
+                    })
+                    .collect(),
             },
             prompts: book.prompts.complete(),
             web: Web {
-                providers: book.web_providers.clone(),
+                providers: book
+                    .web_providers
+                    .iter()
+                    .cloned()
+                    .map(|mut provider| {
+                        provider.api_key = crate::secrets::reference_for(
+                            "web",
+                            &provider.id.to_string(),
+                            &provider.endpoint,
+                            &provider.api_key,
+                        );
+                        provider
+                    })
+                    .collect(),
             },
             voice: Voice {
                 language: book.voice_language.clone(),
-                providers: book.voice_providers.clone(),
+                providers: book
+                    .voice_providers
+                    .iter()
+                    .cloned()
+                    .map(|mut provider| {
+                        provider.api_key = crate::secrets::reference_for(
+                            "voice",
+                            &provider.id.to_string(),
+                            &provider.endpoint,
+                            &provider.api_key,
+                        );
+                        provider
+                    })
+                    .collect(),
             },
             images: Images {
                 active: book.active_image_provider,
-                providers: book.image_providers.clone(),
+                providers: book
+                    .image_providers
+                    .iter()
+                    .cloned()
+                    .map(|mut provider| {
+                        provider.api_key = crate::secrets::reference_for(
+                            "image",
+                            &provider.id.to_string(),
+                            &provider.endpoint,
+                            &provider.api_key,
+                        );
+                        provider
+                    })
+                    .collect(),
             },
             documents: Documents {
                 active: book.active_doc_provider,
-                providers: book.doc_providers.clone(),
+                providers: book
+                    .doc_providers
+                    .iter()
+                    .cloned()
+                    .map(|mut provider| {
+                        provider.api_key = crate::secrets::reference_for(
+                            "document",
+                            &provider.id.to_string(),
+                            &provider.endpoint,
+                            &provider.api_key,
+                        );
+                        provider
+                    })
+                    .collect(),
             },
             desktop: book.desktop.clone(),
             mcp: Mcp {
-                servers: book.mcp_servers.clone(),
+                servers: book
+                    .mcp_servers
+                    .iter()
+                    .cloned()
+                    .map(|mut server| {
+                        server.bearer = crate::secrets::reference_for(
+                            "mcp",
+                            &server.id.to_string(),
+                            &server.url,
+                            &server.bearer,
+                        );
+                        server
+                    })
+                    .collect(),
             },
             keybindings: book.keybindings.clone(),
             local_skills: book.local_skills.clone(),
@@ -531,17 +609,70 @@ impl Document {
         book.editor_wrap = ui.editor_wrap;
         book.code_theme = code_theme;
         book.default_config = defaults;
-        book.model_providers = models.providers;
+        book.model_providers = models
+            .providers
+            .into_iter()
+            .map(|mut provider| {
+                provider.api_key =
+                    crate::secrets::resolve_or_inline(&provider.api_key, &provider.base)
+                        .unwrap_or_default();
+                provider
+            })
+            .collect();
         book.prompts = prompts.into_overrides();
-        book.web_providers = web.providers;
-        book.voice_providers = voice.providers;
+        book.web_providers = web
+            .providers
+            .into_iter()
+            .map(|mut provider| {
+                provider.api_key =
+                    crate::secrets::resolve_or_inline(&provider.api_key, &provider.endpoint)
+                        .unwrap_or_default();
+                provider
+            })
+            .collect();
+        book.voice_providers = voice
+            .providers
+            .into_iter()
+            .map(|mut provider| {
+                provider.api_key =
+                    crate::secrets::resolve_or_inline(&provider.api_key, &provider.endpoint)
+                        .unwrap_or_default();
+                provider
+            })
+            .collect();
         book.voice_language = voice.language;
-        book.image_providers = images.providers;
+        book.image_providers = images
+            .providers
+            .into_iter()
+            .map(|mut provider| {
+                provider.api_key =
+                    crate::secrets::resolve_or_inline(&provider.api_key, &provider.endpoint)
+                        .unwrap_or_default();
+                provider
+            })
+            .collect();
         book.active_image_provider = images.active;
-        book.doc_providers = documents.providers;
+        book.doc_providers = documents
+            .providers
+            .into_iter()
+            .map(|mut provider| {
+                provider.api_key =
+                    crate::secrets::resolve_or_inline(&provider.api_key, &provider.endpoint)
+                        .unwrap_or_default();
+                provider
+            })
+            .collect();
         book.active_doc_provider = documents.active;
         book.desktop = desktop;
-        book.mcp_servers = mcp.servers;
+        book.mcp_servers = mcp
+            .servers
+            .into_iter()
+            .map(|mut server| {
+                server.bearer = crate::secrets::resolve_or_inline(&server.bearer, &server.url)
+                    .unwrap_or_default();
+                server
+            })
+            .collect();
         book.keybindings = keybindings;
         book.local_skills = local_skills;
         book.node_templates = node_templates;
@@ -692,6 +823,8 @@ mod tests {
         let local_skills = book.local_skills.clone();
         let document = Document::from_book(&book);
         let toml = document.to_toml().unwrap();
+        assert!(!toml.contains("test-key"));
+        assert!(toml.contains("keyring:") || toml.contains("memory:"));
         for section in [
             "[ui]",
             "[defaults]",
@@ -726,6 +859,7 @@ mod tests {
         assert_eq!(restored.model_providers.len(), model_providers.len());
         assert_eq!(restored.mcp_servers, mcp_servers);
         assert_eq!(restored.local_skills, local_skills);
+        assert_eq!(restored.model_providers[0].api_key, "test-key");
         assert_eq!(
             restored.desktop,
             crate::desktop::DesktopConfig {
@@ -750,6 +884,26 @@ mod tests {
                 .unwrap()
                 .config
         );
+    }
+
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    fn provider_debug_never_prints_api_keys() {
+        let mut web = crate::websearch::WebProvider::new(1, crate::websearch::WebKind::Search);
+        web.api_key = "debug-web-secret".into();
+        assert!(!format!("{web:?}").contains("debug-web-secret"));
+        let mut voice = crate::voice::VoiceProvider::new(2);
+        voice.api_key = "debug-voice-secret".into();
+        assert!(!format!("{voice:?}").contains("debug-voice-secret"));
+        let mut image = crate::vision::ImageProvider::new(3);
+        image.api_key = "debug-image-secret".into();
+        assert!(!format!("{image:?}").contains("debug-image-secret"));
+        let mut doc = DocProvider::new(4);
+        doc.api_key = "debug-doc-secret".into();
+        assert!(!format!("{doc:?}").contains("debug-doc-secret"));
+        let mut mcp = crate::mcp::McpServer::new(5);
+        mcp.bearer = "debug-mcp-secret".into();
+        assert!(!format!("{mcp:?}").contains("debug-mcp-secret"));
     }
 
     #[cfg_attr(not(target_arch = "wasm32"), test)]

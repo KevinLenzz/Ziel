@@ -58,7 +58,11 @@ impl Harness {
                                     .desired_width(360.),
                             );
                             let field = field.labelled_by(label_id);
-                            field.changed()
+                            let endpoint_changed = field.changed();
+                            if endpoint_changed {
+                                provider.api_key.clear();
+                            }
+                            endpoint_changed
                         });
                     changed |=
                         labeled_input(ui, i18n::t(lang, Key::WebApiSecret), |ui, label_id| {
@@ -102,6 +106,14 @@ impl Harness {
             changed = true;
         }
         if let Some(id) = remove {
+            if let Some(provider) = self
+                .book
+                .image_providers
+                .iter()
+                .find(|provider| provider.id == id)
+            {
+                crate::secrets::forget("image", &id.to_string(), &provider.endpoint);
+            }
             self.book
                 .image_providers
                 .retain(|provider| provider.id != id);
@@ -192,7 +204,11 @@ impl Harness {
                                     .desired_width(360.),
                             );
                             let field = field.labelled_by(label_id);
-                            field.changed()
+                            let endpoint_changed = field.changed();
+                            if endpoint_changed {
+                                provider.api_key.clear();
+                            }
+                            endpoint_changed
                         });
                     changed |=
                         labeled_input(ui, i18n::t(lang, Key::WebApiSecret), |ui, label_id| {
@@ -236,6 +252,14 @@ impl Harness {
             changed = true;
         }
         if let Some(id) = remove {
+            if let Some(provider) = self
+                .book
+                .doc_providers
+                .iter()
+                .find(|provider| provider.id == id)
+            {
+                crate::secrets::forget("document", &id.to_string(), &provider.endpoint);
+            }
             self.book.doc_providers.retain(|provider| provider.id != id);
             self.discard_adapter_script(AdapterScript::Document(id));
             if active == Some(id) {
@@ -312,7 +336,11 @@ impl Harness {
                                 .desired_width(380.)
                                 .hint_text("https://… 或 http://127.0.0.1:3000/mcp"),
                         );
-                        field.labelled_by(label_id).changed()
+                        let changed = field.labelled_by(label_id).changed();
+                        if changed {
+                            server.bearer.clear();
+                        }
+                        changed
                     });
                     changed |= labeled_input(ui, i18n::t(lang, Key::McpBearer), |ui, label_id| {
                         let field = ui.add(
@@ -344,7 +372,9 @@ impl Harness {
             changed = true;
         }
         if let Some(index) = remove {
-            let id = self.book.mcp_servers[index].id;
+            let server = &self.book.mcp_servers[index];
+            let (id, url) = (server.id, server.url.clone());
+            crate::secrets::forget("mcp", &id.to_string(), &url);
             self.controls.mcp_args.remove(&id);
             self.book.mcp_servers.remove(index);
             changed = true;
@@ -523,7 +553,11 @@ impl Harness {
                                     .desired_width(360.),
                             );
                             let field = field.labelled_by(label_id);
-                            field.changed()
+                            let endpoint_changed = field.changed();
+                            if endpoint_changed {
+                                provider.api_key.clear();
+                            }
+                            endpoint_changed
                         });
                     changed |=
                         labeled_input(ui, i18n::t(lang, Key::WebApiSecret), |ui, label_id| {
@@ -612,6 +646,14 @@ impl Harness {
             self.request_view(crate::PaneContent::WebGuide);
         }
         if let Some(id) = remove {
+            if let Some(provider) = self
+                .book
+                .web_providers
+                .iter()
+                .find(|provider| provider.id == id)
+            {
+                crate::secrets::forget("web", &id.to_string(), &provider.endpoint);
+            }
             self.book.web_providers.retain(|provider| provider.id != id);
             self.discard_adapter_script(AdapterScript::Web(id));
             changed = true;
@@ -691,7 +733,11 @@ impl Harness {
                         egui::TextEdit::singleline(&mut provider.endpoint).desired_width(360.),
                     );
                     let field = field.labelled_by(label_id);
-                    field.changed()
+                    let endpoint_changed = field.changed();
+                    if endpoint_changed {
+                        provider.api_key.clear();
+                    }
+                    endpoint_changed
                 });
                 changed |= labeled_input(ui, i18n::t(lang, Key::WebApiSecret), |ui, label_id| {
                     let field = ui.add(
@@ -763,6 +809,14 @@ impl Harness {
             self.request_view(crate::PaneContent::VoiceGuide);
         }
         if let Some(id) = remove {
+            if let Some(provider) = self
+                .book
+                .voice_providers
+                .iter()
+                .find(|provider| provider.id == id)
+            {
+                crate::secrets::forget("voice", &id.to_string(), &provider.endpoint);
+            }
             self.book
                 .voice_providers
                 .retain(|provider| provider.id != id);

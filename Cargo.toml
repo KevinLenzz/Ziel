@@ -65,6 +65,9 @@ eframe = { version = "0.37.0", features = ["accesskit"] }
 ewebsock = { version = "0.8", features = ["tls"] }
 futures-lite = "2.6"
 glob = "0.3"
+# Native API-key storage. The browser build has no system keyring and uses a
+# process-memory store instead, so this dependency stays native-only.
+keyring = { version = "4.2", default-features = false, features = ["v1"] }
 libc = "0.2"
 log = { version = "0.4", features = ["max_level_info"] }
 regex = "1"
