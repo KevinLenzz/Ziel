@@ -10,7 +10,18 @@ impl Harness {
         ctx: &egui::Context,
     ) -> Result<(), String> {
         let session = &self.book.sessions[index];
-        let permission = session.config.permission;
+        // Plan mode is a request for a plan, not an approval mode. It may only
+        // narrow the active tier to read-only tools.
+        let permission = if session.config.plan_mode {
+            Permission::Plan
+        } else {
+            session.config.permission
+        };
+        let workspace_policy = (
+            session.config.sandbox,
+            session.config.approval,
+            session.config.exec_rules.clone(),
+        );
         if self.controls.jobs.is_active(id) {
             return Err("此分支仍有请求在运行或排队".into());
         }
@@ -112,6 +123,33 @@ impl Harness {
         } else {
             format!("{manifest}\n\n{prompt_for_context}")
         };
+        // Skills picked from the inline `/skills` card are a one-shot context
+        // annotation. They are not written into the transcript and are cleared
+        // only after this send is accepted.
+        let skill_names = if regenerates.is_none() {
+            self.controls
+                .selected_skills
+                .get(&id)
+                .cloned()
+                .unwrap_or_default()
+        } else {
+            Vec::new()
+        };
+        let mut skill_context = crate::skills::selected_context(
+            &skill_names,
+            &self.book.prompts,
+            &self.book.local_skills,
+        );
+        let skill_limit = crate::attachments::context_budget(window).min(8192);
+        if skill_context.len() > skill_limit {
+            skill_context.truncate(skill_context.floor_char_boundary(skill_limit));
+            skill_context.push_str("\n[selected skill truncated]\n");
+        }
+        let prompt_for_context = if skill_context.is_empty() {
+            prompt_for_context
+        } else {
+            format!("{skill_context}\n\n{prompt_for_context}")
+        };
         // Images and unparsed documents travel with the job so a model that
         // cannot accept them can be retried through the configured providers.
         let history = regenerates.map_or(History::Latest, History::Before);
@@ -128,17 +166,39 @@ impl Harness {
             context.insert(0, (provider::Role::System, identity));
         }
         let review = self.review_request(index, prompt)?;
+        let mcp = (permission != Permission::ChatOnly)
+            .then(|| {
+                crate::mcp::McpAccess::new(
+                    self.book.mcp_servers.clone(),
+                    matches!(permission, Permission::Auto | Permission::FullControl),
+                )
+            })
+            .flatten();
+        let mut prompts = self.book.prompts.runtime();
+        prompts.local_skills = self.book.local_skills.clone();
         let runtime = RuntimeOptions {
-            prompts: self.book.prompts.runtime(),
+            prompts,
             review,
+            mcp,
         };
         // Snapshot the native workspace capability with the permission tier
         // that was active at send time. Chat sessions have no root; wasm has no
         // local filesystem; regenerations must not gain new side effects.
+        let approval_tx = self.approval_tx.clone();
         let workspace = (!is_demo && regenerates.is_none() && session_worktree::available())
             .then_some(workspace_root)
             .flatten()
-            .and_then(|root| crate::workspace_tools::Access::new(root, permission));
+            .and_then(|root| {
+                crate::workspace_tools::Access::with_policy(
+                    root,
+                    permission,
+                    workspace_policy.0,
+                    workspace_policy.1,
+                    workspace_policy.2,
+                    Some(approval_tx),
+                    Some(self.background.clone()),
+                )
+            });
         // Terminal input is shell-equivalent: only the two high-trust modes get
         // it, even on wasm where workspace tools are unavailable.
         let terminal_input = !is_demo
@@ -173,6 +233,7 @@ impl Harness {
             },
             move || ctx.request_repaint(),
         )?;
+        self.controls.selected_skills.remove(&id);
         let demo_attachments = is_demo && !attachments.is_empty();
         self.controls.pending.insert(
             id,

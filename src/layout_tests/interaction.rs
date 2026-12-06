@@ -352,6 +352,88 @@ fn composer_draws_attachment_chips_and_removes_them() {
 
 #[cfg_attr(not(target_arch = "wasm32"), test)]
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+fn composer_natural_height_reserves_skill_and_slash_rows() {
+    let ctx = egui::Context::default();
+    let mut harness = Harness::new(&ctx);
+    harness.selected = 0;
+    let thread = harness.book.sessions[0].thread().id;
+    let textures = load_art(&ctx, false);
+    let art = Art {
+        origin: Pos2::ZERO,
+        scale: 1.,
+        font_scale: 1.,
+        colors: Palette::new(false),
+        textures: &textures,
+    };
+    let measure = |harness: &mut Harness| {
+        let mut height = 0.;
+        let mut output = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(950., 640.))),
+                ..Default::default()
+            },
+            |ui| height = harness.composer_natural_height(ui, &art),
+        );
+        output.textures_delta.clear();
+        height
+    };
+    let plain = measure(&mut harness);
+    harness
+        .controls
+        .selected_skills
+        .insert(thread, vec!["pane-control".into()]);
+    let with_skill = measure(&mut harness);
+    assert!(with_skill > plain);
+    harness.draft = "/".into();
+    harness.sync_slash();
+    let with_slash = measure(&mut harness);
+    assert!(with_slash > with_skill);
+}
+
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+fn slash_cards_render_commands_above_the_composer() {
+    let ctx = egui::Context::default();
+    let mut harness = Harness::new(&ctx);
+    harness.selected = 0;
+    harness.draft = "/".into();
+    harness.sync_slash();
+    assert!(harness.slash_active());
+    let textures = load_art(&ctx, false);
+    let art = Art {
+        origin: Pos2::ZERO,
+        scale: 1.,
+        font_scale: 1.,
+        colors: Palette::new(false),
+        textures: &textures,
+    };
+    let mut output = ctx.run_ui(
+        egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(950., 640.))),
+            ..Default::default()
+        },
+        |ui| {
+            let height = ui.available_height();
+            harness.composer(ui, &art, height);
+        },
+    );
+    output.textures_delta.clear();
+    let texts: Vec<String> = output
+        .shapes
+        .iter()
+        .filter_map(|shape| match &shape.shape {
+            egui::Shape::Text(text) => Some(text.galley.text().to_owned()),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        texts.iter().any(|text| text == "/compact"),
+        "command cards must be visible: {texts:?}"
+    );
+}
+
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
 fn messages_sent_during_a_reply_wait_in_the_branch_queue() {
     let ctx = egui::Context::default();
     let mut harness = Harness::new(&ctx);

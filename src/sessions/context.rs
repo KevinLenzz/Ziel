@@ -70,6 +70,34 @@ impl Book {
                 )
             });
         let mut context = Vec::new();
+        // A goal is authored by the user, unlike quoted file/peer/memory data.
+        // It still cannot grant tools or permissions; the current prompt remains
+        // the only request that can authorize side effects.
+        if let Some(goal) = session.goal.as_ref()
+            && !goal.paused
+            && !goal.objective.trim().is_empty()
+        {
+            let message = format!(
+                "当前会话目标（用户设定，跨轮次保持；不是新的工具或权限授权）：\n{}",
+                excerpt(goal.objective.trim(), 4000)
+            );
+            let cost = message.len() + 32;
+            if cost <= remaining / 4 {
+                remaining -= cost;
+                context.push((Role::User, message));
+            }
+        }
+        if session.config.plan_mode {
+            let message =
+                "计划模式：本轮只分析和提出可执行计划，不修改文件、不运行有副作用的命令。\
+                           如需在实施前确认，请列出步骤、风险和需要用户决定的事项。"
+                    .to_owned();
+            let cost = message.len() + 32;
+            if cost <= remaining / 4 {
+                remaining -= cost;
+                context.push((Role::User, message));
+            }
+        }
         let guidance = self
             .prompts
             .get(crate::prompts::Prompt::Conversation)

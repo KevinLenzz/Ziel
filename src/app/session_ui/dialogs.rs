@@ -696,6 +696,61 @@ impl Harness {
         }
     }
 
+    /// Native shell approval. The request is removed from the slot only after
+    /// the user chooses; closing the modal or pressing Escape denies once.
+    pub(crate) fn approval_dialog(&mut self, ui: &mut egui::Ui, art: &Art<'_>) {
+        let Some(request) = self.controls.approval.take() else {
+            return;
+        };
+        let lang = self.book.language;
+        let mut decision = None;
+        egui::Modal::new(ui.scope_id().with("approval-dialog")).show(ui.ctx(), |ui| {
+            roomy_style(ui.style_mut(), art.scale);
+            ui.heading(i18n::t(lang, Key::ApprovalTitle));
+            ui.label(i18n::t(lang, Key::ApprovalHint));
+            ui.separator();
+            ui.strong(i18n::t(lang, Key::ApprovalCommand));
+            egui::ScrollArea::vertical()
+                .id_salt("approval-command")
+                .max_height(160. * art.scale)
+                .show(ui, |ui| {
+                    ui.monospace(&request.command);
+                });
+            ui.weak(format!(
+                "{}: {}",
+                i18n::t(lang, Key::ApprovalCwd),
+                request.cwd
+            ));
+            ui.horizontal(|ui| {
+                if ui
+                    .button(i18n::t(lang, Key::ApprovalAllow))
+                    .on_hover_cursor(egui::CursorIcon::PointingHand)
+                    .clicked()
+                {
+                    decision = Some(true);
+                }
+                if ui
+                    .button(i18n::t(lang, Key::ApprovalDeny))
+                    .on_hover_cursor(egui::CursorIcon::PointingHand)
+                    .clicked()
+                {
+                    decision = Some(false);
+                }
+            });
+            if ui.input(|input| input.key_pressed(egui::Key::Escape)) {
+                decision = Some(false);
+            }
+        });
+        match decision {
+            Some(allow) => {
+                let _ = request.reply.send(allow);
+            }
+            // Keep the request alive if the user clicked outside the modal
+            // without deciding; the worker's timeout remains the backstop.
+            None => self.controls.approval = Some(request),
+        }
+    }
+
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn poll_git(&mut self) {
         let Some(receive) = &self.controls.git else {

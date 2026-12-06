@@ -18,6 +18,7 @@ use crate::{
 
 mod book;
 mod context;
+pub(crate) mod export;
 pub(crate) mod jobs;
 pub(crate) mod message_queue;
 pub(crate) mod prompts;
@@ -84,6 +85,17 @@ pub(super) struct NodeTemplate {
     pub prompt: String,
 }
 
+/// A user-provided skill stored in the shared configuration. Built-in skills
+/// remain compiled into the binary; these entries are editable, work on both
+/// targets, and are treated as user-authored rather than built-in instructions.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) struct LocalSkill {
+    pub name: String,
+    #[serde(default)]
+    pub summary: String,
+    pub body: String,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum NodeError {
     MissingName,
@@ -131,6 +143,15 @@ pub(super) struct Workspace {
     pub nodes: Vec<Node>,
 }
 
+/// A user-authored goal attached to one session. It is conversation state, not
+/// configuration, so it lives in metadata and never in the TOML document.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) struct Goal {
+    pub objective: String,
+    #[serde(default)]
+    pub paused: bool,
+}
+
 #[derive(Serialize, Deserialize)]
 pub(super) struct Session {
     pub title: String,
@@ -145,6 +166,10 @@ pub(super) struct Session {
     pub worktree: Option<Worktree>,
     pub archived: bool,
     pub parent: Option<u64>,
+    /// Optional persistent objective. Paused goals stay visible but are not
+    /// injected into new requests.
+    #[serde(default)]
+    pub goal: Option<Goal>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -280,6 +305,10 @@ pub(super) struct Book {
     /// tool, but the configuration stays in the shared book/TOML.
     #[serde(default)]
     pub desktop: crate::desktop::DesktopConfig,
+    /// User-configured Model Context Protocol servers. stdio rows are native
+    /// only; HTTP rows are shared with the browser build subject to CORS.
+    #[serde(default)]
+    pub mcp_servers: Vec<crate::mcp::McpServer>,
     /// Optional language hint sent to the speech adapter (for example `zh`);
     /// empty means auto-detect.
     #[serde(default)]
@@ -287,6 +316,10 @@ pub(super) struct Book {
     /// Overrides for the default keyboard map; empty means use the built-in map.
     #[serde(default)]
     pub keybindings: Vec<crate::keymap::KeyBindingRecord>,
+    /// User-authored skills. Unlike built-in prompts, these are ordinary config
+    /// rows and can be added, edited, or removed from the Skills settings page.
+    #[serde(default)]
+    pub local_skills: Vec<LocalSkill>,
     /// Prompt presets for the New Node dialog. The built-in `Repo Node`
     /// template is always available and is not stored in this list.
     #[serde(default)]

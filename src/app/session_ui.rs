@@ -220,11 +220,13 @@ enum Tab {
     Voice,
     Images,
     Docs,
+    Mcp,
     Desktop,
     FileTree,
     Archive,
     Shortcuts,
     Prompts,
+    Skills,
     Orchestration,
     Config,
 }
@@ -396,7 +398,7 @@ pub(crate) struct SessionControls {
     pub(crate) config: ConfigState,
     drafts: HashMap<u64, String>,
     parked: HashMap<u64, Conversation>,
-    catalog: Vec<ModelDescriptor>,
+    pub(crate) catalog: Vec<ModelDescriptor>,
 
     discoveries: HashMap<String, mpsc::Receiver<Discovery>>,
     collapsed_workspaces: HashSet<usize>,
@@ -406,6 +408,19 @@ pub(crate) struct SessionControls {
     delegation: String,
     peer: Option<usize>,
     peer_message: String,
+    /// Draft for the selected session's goal. Kept out of the book until the
+    /// user commits it, so typing does not rewrite metadata every frame.
+    goal_session: Option<usize>,
+    goal_draft: String,
+    /// Session whose command rules are being edited, plus the unsaved text.
+    policy_session: Option<usize>,
+    policy_rules: String,
+    /// Unsaved stdio argument buffers, keyed by MCP server id.
+    pub(crate) mcp_args: HashMap<u64, String>,
+    /// Skills explicitly selected for the next send, keyed by branch thread.
+    pub(crate) selected_skills: HashMap<u64, Vec<String>>,
+    /// Inline `/` picker state; recomputed from the draft each frame.
+    pub(crate) slash: Option<crate::app::slash::State>,
     memory_pages: HashMap<usize, usize>,
     code_theme_dirty: bool,
     pub(crate) workspace_context: HashMap<PathBuf, WorkspaceContext>,
@@ -418,6 +433,13 @@ pub(crate) struct SessionControls {
     /// state; keeping it here instead of egui's persisted widget state lets the
     /// 「全部展开」/「全部折叠」 buttons and the default-expansion setting drive it.
     pub(crate) file_tree_states: HashMap<(u64, u64), egui_ltreeview::TreeViewState<String>>,
+    /// Derived Git snapshots and in-flight code reviews, keyed by session root.
+    /// This is view state: it is never written to metadata, TOML or layouts.
+    pub(crate) diff: crate::app::diff_view::DiffCache,
+    /// Native command approvals. The worker owns the response sender; the UI
+    /// holds the request until the user decides.
+    pub(crate) approval_rx: Option<mpsc::Receiver<crate::capabilities::policy::ApprovalRequest>>,
+    pub(crate) approval: Option<crate::capabilities::policy::ApprovalRequest>,
     /// One in-flight web-provider test call. Polled by the settings page; the
     /// provider id keys the result shown under its row.
     pub(crate) web_test: Option<(u64, WebTestReceiver)>,
@@ -438,6 +460,8 @@ pub(crate) struct SessionControls {
     /// One in-flight platform picker. The id is the thread active when the
     /// picker opened, not whichever session is selected when it finishes.
     pub(crate) attach_pick: Option<(u64, mpsc::Receiver<attachments::PickOutcome>)>,
+    /// Files being imported as local skills from the Skills settings page.
+    pub(crate) skill_pick: Option<mpsc::Receiver<attachments::PickOutcome>>,
     #[cfg(not(target_arch = "wasm32"))]
     folder_pick: Option<mpsc::Receiver<Option<PathBuf>>>,
     #[cfg(not(target_arch = "wasm32"))]
@@ -465,11 +489,21 @@ impl Default for SessionControls {
             delegation: String::new(),
             peer: None,
             peer_message: String::new(),
+            goal_session: None,
+            goal_draft: String::new(),
+            policy_session: None,
+            policy_rules: String::new(),
+            mcp_args: HashMap::new(),
+            selected_skills: HashMap::new(),
+            slash: None,
             memory_pages: HashMap::new(),
             code_theme_dirty: false,
             workspace_context: HashMap::new(),
             file_trees: HashMap::new(),
             file_tree_states: HashMap::new(),
+            diff: HashMap::new(),
+            approval_rx: None,
+            approval: None,
             web_test: None,
             web_test_result: None,
             web_test_url: "https://example.com/".into(),
@@ -477,6 +511,7 @@ impl Default for SessionControls {
             voice_test_result: None,
             attachments: HashMap::new(),
             attach_pick: None,
+            skill_pick: None,
             #[cfg(not(target_arch = "wasm32"))]
             folder_pick: None,
             #[cfg(not(target_arch = "wasm32"))]

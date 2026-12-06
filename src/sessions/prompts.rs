@@ -153,6 +153,7 @@ impl Prompts {
             desktop_description: get(Prompt::Desktop),
             find_skills_description: get(Prompt::FindSkills),
             read_skill_description: get(Prompt::ReadSkill),
+            local_skills: Vec::new(),
             image_reference: get(Prompt::ImageReference),
             document_reference: get(Prompt::DocumentReference),
             skills: self.clone(),

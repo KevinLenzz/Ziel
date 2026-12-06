@@ -95,6 +95,29 @@ impl Harness {
             ui.separator();
         }
         ui.collapsing("委派与会话消息", |ui| self.delegation_ui(ui, scale));
+        ui.collapsing("会话目标与计划", |ui| self.goal_ui(ui, scale));
+        ui.collapsing("后台任务", |ui| self.background_ui(ui));
+        let lang = self.book.language;
+        if ui
+            .button(i18n::t(lang, Key::ExportJsonl))
+            .on_hover_text("导出当前分支的已保存问答为每行一个 JSON 对象；不执行新请求。")
+            .clicked()
+        {
+            let thread = self.book.sessions[self.selected].thread().id;
+            match crate::session_export::jsonl(&mut *self.store, thread) {
+                Ok(text) if text.is_empty() => {
+                    self.status = i18n::t(lang, Key::ExportJsonlEmpty).into();
+                }
+                Ok(text) => {
+                    ui.ctx().copy_text(text);
+                    self.status = i18n::t(lang, Key::ExportJsonlDone).into();
+                }
+                Err(error) => {
+                    self.status =
+                        format!("{}: {error}", i18n::t(lang, Key::ExportJsonlFailed)).into();
+                }
+            }
+        }
 
         if self.book.sessions[self.selected].is_workspace_session() {
             ui.separator();
@@ -204,6 +227,148 @@ impl Harness {
                     "同伴消息"
                 }
             ));
+        }
+    }
+
+    /// Goal and plan controls. Both are per-session state: the goal is injected
+    /// into future context, while plan mode narrows the send snapshot to
+    /// read-only tools. Neither changes the persisted permission tier.
+    pub(crate) fn goal_ui(&mut self, ui: &mut egui::Ui, scale: f32) {
+        let selected = self.selected;
+        if self.controls.goal_session != Some(selected) {
+            self.controls.goal_session = Some(selected);
+            self.controls.goal_draft = self.book.sessions[selected]
+                .goal
+                .as_ref()
+                .map(|goal| goal.objective.clone())
+                .unwrap_or_default();
+        }
+        let goal = self.book.sessions[selected].goal.clone();
+        match &goal {
+            Some(goal) if goal.paused => {
+                ui.colored_label(ui.visuals().warn_fg_color, "目标已暂停，不会注入新请求。");
+            }
+            Some(goal) => {
+                ui.weak(format!("当前目标：{}", goal.objective));
+            }
+            None => {
+                ui.weak("尚未设置目标。目标会跨轮次保留，但暂停后不再发送给模型。");
+            }
+        }
+        let field = ui.add(
+            egui::TextEdit::multiline(&mut self.controls.goal_draft)
+                .desired_rows(2)
+                .desired_width(f32::INFINITY)
+                .hint_text("例如：完成迁移并保持全部测试通过"),
+        );
+        let field = field.accessible_name("会话目标");
+        clipboard::edit_menu(&field, scale);
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("保存目标").clicked() {
+                let objective = self.controls.goal_draft.trim().to_owned();
+                if objective.is_empty() {
+                    self.book.sessions[selected].goal = None;
+                } else if objective.chars().count() > 4000 {
+                    self.status = "目标不能超过 4000 个字符".into();
+                    return;
+                } else {
+                    self.book.sessions[selected].goal = Some(crate::sessions::Goal {
+                        objective,
+                        paused: false,
+                    });
+                }
+                self.persist_sessions();
+            }
+            if goal.is_some()
+                && ui
+                    .button(if goal.as_ref().is_some_and(|g| g.paused) {
+                        "恢复目标"
+                    } else {
+                        "暂停目标"
+                    })
+                    .clicked()
+            {
+                if let Some(goal) = &mut self.book.sessions[selected].goal {
+                    goal.paused = !goal.paused;
+                }
+                self.persist_sessions();
+            }
+            if goal.is_some() && ui.button("清除目标").clicked() {
+                self.book.sessions[selected].goal = None;
+                self.controls.goal_draft.clear();
+                self.persist_sessions();
+            }
+        });
+        ui.separator();
+        let mut plan_mode = self.book.sessions[selected].config.plan_mode;
+        if ui
+            .checkbox(&mut plan_mode, "计划模式（只读，先提出计划）")
+            .on_hover_text(
+                "开启后本轮只提供只读文件工具，不会写入文件或运行 shell；关闭后恢复原权限。",
+            )
+            .changed()
+        {
+            self.book.sessions[selected].config.plan_mode = plan_mode;
+            self.persist_sessions();
+        }
+        if plan_mode {
+            ui.weak("计划模式会临时把本会话的工具权限限制为只读。");
+        }
+    }
+
+    /// Native background jobs survive the tool call that started them. The
+    /// browser list is always empty and says so instead of pretending a child
+    /// process exists.
+    pub(crate) fn background_ui(&mut self, ui: &mut egui::Ui) {
+        if cfg!(target_arch = "wasm32") {
+            ui.weak("浏览器没有本机进程；后台任务仅在桌面版可用。");
+            return;
+        }
+        let Some(root) = self.workspace_root(self.selected) else {
+            ui.weak("当前会话没有工作区根目录，后台任务不可用。");
+            return;
+        };
+        let jobs = self.background.list_for(&root);
+        if jobs.is_empty() {
+            ui.weak("没有后台任务。模型可用 background_shell 启动长命令。");
+            return;
+        }
+        for job in jobs {
+            ui.push_id(("background-job", job.id), |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    let state = if job.running {
+                        "运行中".to_owned()
+                    } else {
+                        format!("已结束（{:?}）", job.exit_code)
+                    };
+                    ui.label(format!("#{} {} · {}", job.id, job.command, state));
+                    if job.running && ui.button("停止").clicked() {
+                        match self.background.stop_for(job.id, &root) {
+                            Ok(()) => self.status = format!("已停止后台任务 #{}", job.id).into(),
+                            Err(error) => self.status = error.into(),
+                        }
+                    }
+                });
+                if let Ok(output) = self.background.output_for(job.id, 0, &root)
+                    && !output.is_empty()
+                {
+                    egui::CollapsingHeader::new("最近输出")
+                        .id_salt(("background-output", job.id))
+                        .default_open(false)
+                        .show(ui, |ui| {
+                            ui.monospace(
+                                output
+                                    .chars()
+                                    .rev()
+                                    .take(4000)
+                                    .collect::<String>()
+                                    .chars()
+                                    .rev()
+                                    .collect::<String>(),
+                            );
+                        });
+                }
+            });
         }
     }
 

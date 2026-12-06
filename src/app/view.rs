@@ -37,7 +37,10 @@ impl eframe::App for Harness {
         };
         clipboard::drain(&ctx);
         self.poll_attachment_pick();
+        self.poll_skill_pick();
         self.poll_sessions(&ctx);
+        self.poll_approvals(&ctx);
+        self.sync_slash();
         self.poll_pane_control();
         self.poll_voice(&ctx);
         self.math.pump(&ctx);
@@ -81,6 +84,7 @@ impl eframe::App for Harness {
         #[cfg(target_arch = "wasm32")]
         crate::a11y_web::sync(self, !self.controls.show_more);
         self.session_dialog(ui, &art);
+        self.approval_dialog(ui, &art);
 
         paint_header_marks(&ctx, &art);
         self.terminal_settings_modal(ui, &art);

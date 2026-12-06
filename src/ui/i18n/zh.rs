@@ -49,7 +49,7 @@ pub(crate) fn t(key: Key) -> &'static str {
         DefaultModel => "新会话默认模型",
         Providers => "供应商（OpenAI 兼容端点）",
         ProvidersHelp => {
-            "「连接／更新」只请求该端点的模型目录，不发送对话。基址和密钥分别保存；更换基址时请重新填写密钥。"
+            "「连接／更新」只请求该端点的模型目录，不发送对话。可填写本机 OpenAI 兼容端点（如 http://127.0.0.1:11434/v1）；浏览器会直接连接它，不经过页面服务器。基址和密钥分别保存；更换基址时请重新填写密钥。"
         }
         LocalDemoNoModel => "未选择模型（本地演示）",
         ModelsNotDiscovered => "暂无模型，请到「更多 → 模型」连接供应商。",
@@ -63,7 +63,9 @@ pub(crate) fn t(key: Key) -> &'static str {
         ConnectOrUpdate => "连接/更新",
         Remove => "移除",
         AddProvider => "添加供应商",
-        WasmCors => "浏览器需要端点允许本页面来源的 CORS 请求。",
+        WasmCors => {
+            "浏览器直接连接用户配置的端点（包括本机 localhost）；端点需要允许本页面来源的 CORS 请求。"
+        }
         ModelsFooter => {
             "兼容端点提供文本生成；会话可向模型暴露联网搜索工具；其他工具及未声明的思考选项不执行。"
         }
@@ -151,6 +153,16 @@ pub(crate) fn t(key: Key) -> &'static str {
         ConfigAiNeedRequest => "请先输入修改要求",
         ConfigAiTooLarge => "配置过大，暂不支持 AI 修改；请手动编辑或精简脚本",
         DiffRepoOnly => "Diff 视图仅用于 Git 仓库节点",
+        ApprovalTitle => "命令审批",
+        ApprovalHint => "模型请求运行一条本地 shell 命令。批准只对本次命令有效。",
+        ApprovalCommand => "命令",
+        ApprovalCwd => "工作目录",
+        ApprovalAllow => "允许一次",
+        ApprovalDeny => "拒绝",
+        ExportJsonl => "复制会话 JSONL",
+        ExportJsonlDone => "会话事件已复制到剪贴板",
+        ExportJsonlFailed => "导出会话失败",
+        ExportJsonlEmpty => "当前分支没有可导出的事件",
         Ownership => "归属",
         Cancel => "取消",
         Close => "关闭",
@@ -230,6 +242,21 @@ pub(crate) fn t(key: Key) -> &'static str {
         EditorSaveFailed => "无法保存文件",
         EditorUnsaved => "有未保存的修改",
         TabPrompts => "内置 AI 提示词",
+        TabSkills => "Skills",
+        SkillsTitle => "Skills",
+        SkillsHint => {
+            "内置 skill 随应用编译；本地 skill 保存在共享配置中，原生和浏览器都可使用。输入框中的 /skills 可快速选择。"
+        }
+        SkillsBuiltin => "内置 skill",
+        SkillsLocal => "本地 skill",
+        SkillsAdd => "添加本地 skill",
+        SkillsName => "名称",
+        SkillsSummary => "摘要",
+        SkillsBody => "正文（Markdown）",
+        SkillsRemove => "删除",
+        SkillsImport => "从文件导入",
+        SkillsImportEmpty => "所选文件没有可用的 Markdown/文本内容",
+        SkillsImportDone => "已导入本地 skill",
         TabOrchestration => "模型编排",
         OrchestrationHint => {
             "主模型先回答；启用审阅后，指定模型再给出意见。审阅方只收到本次原始提问和最多 16 KiB 的主回答摘录，其中仍可能包含主回答引用的私密内容。不会附带历史、附件原件或工具权限；会产生额外调用。"
@@ -326,6 +353,23 @@ pub(crate) fn t(key: Key) -> &'static str {
             "主模型可以先直接看图；模型不支持或拒绝图片时，Ziel 会自动调用当前激活的提供方把图片转成文本。每个提供方由 Rhai 脚本驱动，内置脚本适配 OpenAI-compatible 的 base/key/model。"
         }
         TabDocs => "文档",
+        TabMcp => "MCP",
+        McpTitle => "Model Context Protocol 服务器",
+        McpHint => {
+            "stdio 服务器仅桌面版可启动。本机 MCP 请以 HTTP 方式运行并填写 URL（如 http://127.0.0.1:3000/mcp）；浏览器会直接连接本机，不经过页面服务器，但需要端点允许 CORS；HTTPS 页面连接 http://localhost 还可能受混合内容策略影响。"
+        }
+        McpAdd => "添加 MCP 服务器",
+        McpEnabled => "启用",
+        McpName => "名称",
+        McpCommand => "命令（stdio）",
+        McpArgs => "参数（每行一个）",
+        McpUrl => "HTTP 端点",
+        McpBearer => "Bearer 令牌",
+        McpReadOnly => "只读服务器（计划/接受编辑权限也可调用）",
+        McpStdioWasm => {
+            "浏览器版不能启动本地 stdio 进程；请在本地以 HTTP 方式运行该 MCP 服务器并填写其 URL（本机 HTTP 直连，不经过页面服务器）。"
+        }
+        McpRemove => "删除",
         DocProvidersTitle => "文档解析提供方",
         DocProvidersHint => {
             "文档优先交给模型服务商自带的文件解析；不可用或被拒绝时才本地抽取，PDF 无文本层会渲染为图片识图，最后才使用这里按扩展名匹配的自定义 Rhai 解析脚本。"
@@ -338,7 +382,7 @@ pub(crate) fn t(key: Key) -> &'static str {
         ScriptSaved => "适配脚本已保存",
         ScriptInvalid => "适配脚本校验失败",
         WasmSecretsHint => {
-            "设置、密钥和历史仅在当前标签页暂存。浏览器允许时刷新可恢复；关闭标签页后不应依赖恢复。不使用服务器存储。"
+            "设置、密钥和历史仅在当前标签页暂存。浏览器允许时刷新可恢复；关闭标签页后不应依赖恢复。不使用服务器存储。浏览器直接连接你填写的端点（包括本机 localhost），端点需允许页面来源的 CORS。"
         }
         JsWasmOnly => "原生构建不内置 JS 引擎；eval_js 仅在 wasm 构建可用。",
         JsWasmAvailable => "wasm 构建可通过 eval_js 调用在线解析脚本。",

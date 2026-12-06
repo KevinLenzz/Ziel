@@ -185,7 +185,7 @@ impl Harness {
         true
     }
 
-    pub(crate) fn orchestration_tab(&mut self, ui: &mut egui::Ui) {
+    pub(crate) fn orchestration_tab(&mut self, ui: &mut egui::Ui, scale: f32) {
         let lang = self.book.language;
         ui.heading(i18n::t(lang, Key::TabOrchestration));
         ui.label(i18n::t(lang, Key::OrchestrationHint));
@@ -196,6 +196,107 @@ impl Harness {
             .clicked()
         {
             self.stage_config_request(i18n::t(lang, Key::OrchestrationExample).into());
+        }
+        ui.separator();
+        // Per-session command policy. These settings are snapshotted when a
+        // message is sent, so editing them never changes an in-flight run.
+        let selected = self.selected;
+        let before = self.book.sessions[selected].config.clone();
+        let mut sandbox = before.sandbox;
+        let mut approval = before.approval;
+        ui.heading("命令安全");
+        ui.label("这些设置只影响本地 shell 工具；浏览器版没有本地进程，仍会共享配置和规则解析。");
+        labeled_row(ui, button_row_height(ui), |ui| {
+            ui.label("沙箱");
+            for mode in [
+                crate::capabilities::policy::SandboxMode::Off,
+                crate::capabilities::policy::SandboxMode::WorkspaceWrite,
+                crate::capabilities::policy::SandboxMode::ReadOnly,
+            ] {
+                ui.selectable_value(&mut sandbox, mode, mode.label());
+            }
+        });
+        labeled_row(ui, button_row_height(ui), |ui| {
+            ui.label("审批");
+            for mode in [
+                crate::capabilities::policy::ApprovalPolicy::Never,
+                crate::capabilities::policy::ApprovalPolicy::OnRequest,
+            ] {
+                ui.selectable_value(&mut approval, mode, mode.label());
+            }
+        });
+        if sandbox != before.sandbox || approval != before.approval {
+            let config = &mut self.book.sessions[selected].config;
+            config.sandbox = sandbox;
+            config.approval = approval;
+            self.persist_sessions();
+        }
+        if self.controls.policy_session != Some(selected) {
+            self.controls.policy_session = Some(selected);
+            self.controls.policy_rules = before
+                .exec_rules
+                .iter()
+                .map(|rule| {
+                    let action = match rule.action {
+                        crate::capabilities::policy::RuleAction::Allow => "allow",
+                        crate::capabilities::policy::RuleAction::Ask => "ask",
+                        crate::capabilities::policy::RuleAction::Deny => "deny",
+                    };
+                    format!("{action}: {}", rule.prefix)
+                })
+                .collect::<Vec<_>>()
+                .join("\n");
+        }
+        ui.label("命令规则（最长前缀优先；每行 `allow: 前缀`、`ask: 前缀` 或 `deny: 前缀`）");
+        let rules = ui.add(
+            egui::TextEdit::multiline(&mut self.controls.policy_rules)
+                .desired_rows(4)
+                .desired_width(f32::INFINITY)
+                .hint_text("allow: cargo test\nask: git push\ndeny: rm -rf /"),
+        );
+        let rules = rules.accessible_name("命令规则");
+        clipboard::edit_menu(&rules, scale);
+        if ui.button("保存命令规则").clicked() {
+            let mut parsed = Vec::new();
+            let mut error = None;
+            for line in self.controls.policy_rules.lines() {
+                let line = line.trim();
+                if line.is_empty() || line.starts_with('#') {
+                    continue;
+                }
+                let Some((action, prefix)) = line.split_once(':') else {
+                    error = Some(format!("规则缺少冒号：{line}"));
+                    break;
+                };
+                let action = match action.trim().to_ascii_lowercase().as_str() {
+                    "allow" => crate::capabilities::policy::RuleAction::Allow,
+                    "ask" => crate::capabilities::policy::RuleAction::Ask,
+                    "deny" => crate::capabilities::policy::RuleAction::Deny,
+                    _ => {
+                        error = Some(format!("未知规则动作：{action}"));
+                        break;
+                    }
+                };
+                let prefix = prefix.trim();
+                if prefix.is_empty() {
+                    error = Some("规则前缀不能为空".into());
+                    break;
+                }
+                parsed.push(crate::capabilities::policy::ExecRule {
+                    prefix: prefix.into(),
+                    action,
+                });
+            }
+            if let Some(error) = error {
+                self.status = error.into();
+            } else {
+                self.book.sessions[selected].config.exec_rules = parsed;
+                self.persist_sessions();
+                self.status = "命令规则已保存".into();
+            }
+        }
+        if cfg!(target_arch = "wasm32") {
+            ui.weak("浏览器目标不会注册 shell 工具；沙箱与命令审批仅在桌面版执行。");
         }
     }
 

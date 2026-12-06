@@ -165,6 +165,18 @@ pub(crate) fn t(key: Key) -> &'static str {
             "The configuration is too large for the AI assistant; edit it manually or trim scripts"
         }
         DiffRepoOnly => "The Diff view is available only for Git repository nodes",
+        ApprovalTitle => "Command approval",
+        ApprovalHint => {
+            "The model asked to run a local shell command. Approval applies only to this command."
+        }
+        ApprovalCommand => "Command",
+        ApprovalCwd => "Working directory",
+        ApprovalAllow => "Allow once",
+        ApprovalDeny => "Deny",
+        ExportJsonl => "Copy session JSONL",
+        ExportJsonlDone => "Session events copied to the clipboard",
+        ExportJsonlFailed => "Could not export the session",
+        ExportJsonlEmpty => "This branch has no events to export",
         Ownership => "In",
         Cancel => "Cancel",
         Close => "Close",
@@ -254,6 +266,21 @@ pub(crate) fn t(key: Key) -> &'static str {
         EditorSaveFailed => "Could not save the file",
         EditorUnsaved => "Unsaved changes",
         TabPrompts => "Built-in AI prompts",
+        TabSkills => "Skills",
+        SkillsTitle => "Skills",
+        SkillsHint => {
+            "Built-in skills ship with the app. Local skills live in shared configuration and work on native and Web. Type /skills in the composer to pick one."
+        }
+        SkillsBuiltin => "Built-in skills",
+        SkillsLocal => "Local skills",
+        SkillsAdd => "Add local skill",
+        SkillsName => "Name",
+        SkillsSummary => "Summary",
+        SkillsBody => "Body (Markdown)",
+        SkillsRemove => "Remove",
+        SkillsImport => "Import from file",
+        SkillsImportEmpty => "The selected file has no usable Markdown/text content",
+        SkillsImportDone => "Imported local skill",
         TabOrchestration => "Model orchestration",
         OrchestrationHint => {
             "The primary model answers first. If enabled, a second model receives the original question and up to 16 KiB of the answer for review. That excerpt can still contain sensitive material repeated by the primary model. No transcript, original attachments, or tools are passed. This makes an additional model call."
@@ -362,6 +389,23 @@ pub(crate) fn t(key: Key) -> &'static str {
             "The model is tried first. If it cannot accept images, Ziel transcribes them with the active provider. Each provider is driven by a Rhai script; the built-in adapter targets OpenAI-compatible base/key/model endpoints."
         }
         TabDocs => "Documents",
+        TabMcp => "MCP",
+        McpTitle => "Model Context Protocol servers",
+        McpHint => {
+            "stdio servers are desktop-only. For a local MCP server, run it over HTTP and enter its URL (for example http://127.0.0.1:3000/mcp). The browser connects to it directly, not through the page server, but the endpoint must allow CORS; an HTTPS page may also be subject to mixed-content rules for http://localhost."
+        }
+        McpAdd => "Add MCP server",
+        McpEnabled => "Enabled",
+        McpName => "Name",
+        McpCommand => "Command (stdio)",
+        McpArgs => "Arguments (one per line)",
+        McpUrl => "HTTP endpoint",
+        McpBearer => "Bearer token",
+        McpReadOnly => "Read-only server (Plan/Accept edits may call it)",
+        McpStdioWasm => {
+            "The browser cannot start a local stdio process; run that MCP server over HTTP on the local machine and enter its URL. The browser connects directly, not through the page server."
+        }
+        McpRemove => "Remove",
         DocProvidersTitle => "Document parsing providers",
         DocProvidersHint => {
             "Documents go to the provider's own file parser first. If that is unavailable or rejected, Ziel extracts locally, renders PDF pages for vision when there is no text layer, and only then uses the matching custom Rhai parser below."
@@ -374,7 +418,7 @@ pub(crate) fn t(key: Key) -> &'static str {
         ScriptSaved => "Adapter script saved",
         ScriptInvalid => "Adapter script validation failed",
         WasmSecretsHint => {
-            "Settings, keys, and history are kept only for this tab. Reloading restores them if the browser permits. Do not rely on recovery after closing the tab. There is no server storage."
+            "Settings, keys, and history are kept only for this tab. Reloading restores them if the browser permits. Do not rely on recovery after closing the tab. There is no server storage. The browser connects directly to the endpoints you enter (including localhost); each endpoint must allow CORS from this page."
         }
         JsWasmOnly => {
             "Native builds contain no JS engine; eval_js is only available in the wasm build."

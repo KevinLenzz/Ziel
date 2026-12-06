@@ -18,7 +18,17 @@ impl Harness {
         } else {
             self.composer_attachment_row_height(ui, art) + spacing.y
         };
-        2. * 6. * art.scale + attachments + rail + notice + spacing.y
+        let skills = if self.composer_skill_count() == 0 {
+            0.
+        } else {
+            self.composer_attachment_row_height(ui, art) + spacing.y
+        };
+        let slash = if self.slash_active() {
+            78. * art.scale + spacing.y
+        } else {
+            0.
+        };
+        2. * 6. * art.scale + slash + skills + attachments + rail + notice + spacing.y
     }
 
     /// One fixed row is enough for the chips because long selections scroll
@@ -41,12 +51,13 @@ impl Harness {
         max_height: f32,
         queue_height: f32,
     ) {
+        self.sync_slash();
         const BUTTON: f32 = 24.;
         // Enter sends, Shift+Enter inserts a newline. Consume the plain-Enter key event
         // before the multiline TextEdit sees it so it does not also add a line break.
         let ctx = ui.ctx().clone();
         let mut send_after_edit = false;
-        if self.draft_focused {
+        if self.draft_focused && !self.slash_active() {
             let plain_enter = |event: &egui::Event| {
                 matches!(event, egui::Event::Key { key: egui::Key::Enter, pressed: true, modifiers, .. }
                     if !modifiers.shift && !modifiers.ctrl && !modifiers.command && !modifiers.alt)
@@ -109,11 +120,38 @@ impl Harness {
                 } else {
                     0.
                 };
-                let row_available =
-                    (max_height - queue_space - 2. * frame - notice_gap - attachment_gap)
-                        .max(button);
+                let skill_height = if self.composer_skill_count() == 0 {
+                    0.
+                } else {
+                    self.composer_attachment_row_height(ui, art)
+                };
+                let skill_gap = if skill_height > 0. {
+                    skill_height + spacing.y
+                } else {
+                    0.
+                };
+                let slash_open = self.slash_active();
+                let slash_gap = if slash_open {
+                    78. * art.scale + spacing.y
+                } else {
+                    0.
+                };
+                let row_available = (max_height
+                    - queue_space
+                    - 2. * frame
+                    - notice_gap
+                    - attachment_gap
+                    - skill_gap
+                    - slash_gap)
+                    .max(button);
                 let row_height = row_available.min(natural_rail);
                 let edit_height = natural_edit.min(row_height);
+                if slash_open {
+                    self.slash_cards(ui, art);
+                }
+                if skill_height > 0. {
+                    self.composer_skills(ui, art, skill_height);
+                }
                 if attachment_height > 0. {
                     self.composer_attachments(ui, art, attachment_height);
                 }
@@ -192,6 +230,79 @@ impl Harness {
 
     pub(crate) fn composer_attachment_count(&self) -> usize {
         self.draft_attachment_count()
+    }
+
+    pub(crate) fn composer_skill_count(&self) -> usize {
+        let thread = self.book.sessions[self.selected].thread().id;
+        self.controls
+            .selected_skills
+            .get(&thread)
+            .map_or(0, Vec::len)
+    }
+
+    /// Selected-skill chips behave like attachment chips: one scrollable row
+    /// with a remove action, so selecting a skill is visible and reversible.
+    pub(crate) fn composer_skills(&mut self, ui: &mut egui::Ui, art: &Art<'_>, height: f32) {
+        let thread = self.book.sessions[self.selected].thread().id;
+        let lang = self.book.language;
+        let Some(list) = self.controls.selected_skills.get(&thread) else {
+            return;
+        };
+        let mut remove = None;
+        ui.allocate_ui_with_layout(
+            egui::vec2(ui.available_width(), height),
+            egui::Layout::left_to_right(egui::Align::Center),
+            |ui| {
+                ui.set_min_height(height);
+                egui::ScrollArea::horizontal()
+                    .id_salt(("skills", thread))
+                    .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
+                    .auto_shrink([false, true])
+                    .show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            for (index, name) in list.iter().enumerate() {
+                                egui::Frame::NONE
+                                    .fill(art.colors.sidebar)
+                                    .stroke(egui::Stroke::new(1. * art.scale, art.colors.divider))
+                                    .corner_radius(art.radius(9.))
+                                    .inner_margin(egui::Margin::symmetric(8, 2))
+                                    .show(ui, |ui| {
+                                        ui.horizontal(|ui| {
+                                            ui.label(
+                                                egui::RichText::new(name)
+                                                    .font(egui::FontId::proportional(
+                                                        theme::Typography::default().small
+                                                            * art.font_scale,
+                                                    ))
+                                                    .color(art.colors.ink),
+                                            );
+                                            if art
+                                                .flow_button(
+                                                    ui,
+                                                    "remove-skill",
+                                                    "x",
+                                                    16.,
+                                                    i18n::t(lang, Key::SkillsRemove),
+                                                )
+                                                .clicked()
+                                            {
+                                                remove = Some(index);
+                                            }
+                                        });
+                                    });
+                            }
+                        });
+                    });
+            },
+        );
+        if let Some(index) = remove
+            && let Some(list) = self.controls.selected_skills.get_mut(&thread)
+        {
+            list.remove(index);
+            if list.is_empty() {
+                self.controls.selected_skills.remove(&thread);
+            }
+        }
     }
 
     /// Attachment chips above the input row. The row is horizontally scrollable
@@ -284,6 +395,86 @@ impl Harness {
     /// Polls the platform picker without blocking. `try_recv` is enough on the
     /// web too: the Blob read finishes inside `spawn_local` and requests a
     /// repaint. Results are stored under the thread that opened the picker.
+    pub(crate) fn pick_skill_files(&mut self, ctx: &egui::Context) {
+        if self.controls.skill_pick.is_some() {
+            return;
+        }
+        self.controls.skill_pick = Some(attachments::pick(ctx.clone(), "导入 local skill"));
+    }
+
+    /// Converts selected text files into local-skill rows. Imported content is
+    /// still editable in the Skills page and is not granted built-in trust.
+    pub(crate) fn poll_skill_pick(&mut self) {
+        let Some(receiver) = self.controls.skill_pick.take() else {
+            return;
+        };
+        match receiver.try_recv() {
+            Ok(Ok(outcome)) => {
+                let lang = self.book.language;
+                let mut imported = 0;
+                for attachment in outcome.attachments {
+                    if attachment.kind != attachments::AttachmentKind::Text
+                        || attachment.text.trim().is_empty()
+                    {
+                        continue;
+                    }
+                    if self.book.local_skills.len() >= crate::skills::MAX_LOCAL_SKILLS {
+                        self.status = "本地 skill 数量已达上限".into();
+                        break;
+                    }
+                    let stem = attachment
+                        .name
+                        .rsplit_once('.')
+                        .map_or(attachment.name.as_str(), |(stem, _)| stem)
+                        .trim();
+                    let base = if stem.is_empty() {
+                        "imported-skill".to_owned()
+                    } else {
+                        stem.to_owned()
+                    };
+                    let mut name = base.clone();
+                    let mut suffix = 2;
+                    while self.book.local_skills.iter().any(|skill| {
+                        skill.name.eq_ignore_ascii_case(&name)
+                            || crate::skills::is_builtin_name(&name)
+                    }) {
+                        name = format!("{base}-{suffix}");
+                        suffix += 1;
+                    }
+                    let mut body = attachment.text;
+                    if body.len() > 64 * 1024 {
+                        body.truncate(body.floor_char_boundary(64 * 1024));
+                    }
+                    self.book.local_skills.push(crate::sessions::LocalSkill {
+                        name,
+                        summary: "从本地文件导入".into(),
+                        body,
+                    });
+                    imported += 1;
+                }
+                if imported == 0 {
+                    self.status = i18n::t(lang, Key::SkillsImportEmpty).into();
+                } else {
+                    self.status = i18n::t(lang, Key::SkillsImportDone).into();
+                    self.persist_sessions();
+                }
+                if let Some(error) = outcome.errors.first() {
+                    self.status = Notice::Error(i18n::attachment_error(lang, error).into());
+                }
+            }
+            Ok(Err(error)) => {
+                self.status =
+                    Notice::Error(i18n::attachment_error(self.book.language, &error).into());
+            }
+            Err(mpsc::TryRecvError::Empty) => {
+                self.controls.skill_pick = Some(receiver);
+            }
+            Err(mpsc::TryRecvError::Disconnected) => {
+                self.status = "导入 skill 的文件选择器意外结束".into();
+            }
+        }
+    }
+
     pub(crate) fn poll_attachment_pick(&mut self) {
         let Some((thread, receive)) = self.controls.attach_pick.take() else {
             return;
@@ -606,14 +797,7 @@ impl Harness {
             }
             ComposerAction::Summary => {
                 if response.clicked() {
-                    match self.book.compact(self.selected, &mut *self.store) {
-                        Ok(true) => {
-                            self.status = "已生成本地摘录摘要；完整历史不变".into();
-                            self.persist_sessions();
-                        }
-                        Ok(false) => self.status = "还没有可摘要的历史".into(),
-                        Err(error) => self.status = error.into(),
-                    }
+                    self.compact_context();
                 }
             }
             ComposerAction::Merge => {

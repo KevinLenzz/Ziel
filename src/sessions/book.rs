@@ -74,8 +74,10 @@ impl Book {
             doc_providers: Vec::new(),
             active_doc_provider: None,
             desktop: crate::desktop::DesktopConfig::default(),
+            mcp_servers: Vec::new(),
             voice_language: String::new(),
             keybindings: Vec::new(),
+            local_skills: Vec::new(),
             node_templates: Vec::new(),
             layouts: BTreeMap::new(),
             prompts: Default::default(),
@@ -850,13 +852,49 @@ impl Book {
         Ok(memory)
     }
 
+    /// Manual compaction keeps the newest turns in full. Summarizing the entire
+    /// transcript would make the next request lose the recent question/answer
+    /// detail that is usually the most important part of the context.
     pub fn compact(&mut self, index: usize, store: &mut dyn SessionStore) -> Result<bool, String> {
+        self.compact_with_keep(index, store, 4, 3000)
+    }
+
+    /// Compaction used after switching to a model with a smaller context
+    /// window. The keep window and summary size scale down for small models.
+    pub fn compact_for_window(
+        &mut self,
+        index: usize,
+        store: &mut dyn SessionStore,
+        window: Option<u32>,
+    ) -> Result<bool, String> {
+        let keep = window.map_or(4, |tokens| (tokens as usize / 1024).clamp(2, 6));
+        let limit = window.map_or(3000, |tokens| {
+            (tokens as usize * 3 / 4 / 4).clamp(512, 3000)
+        });
+        self.compact_with_keep(index, store, keep, limit)
+    }
+
+    fn compact_with_keep(
+        &mut self,
+        index: usize,
+        store: &mut dyn SessionStore,
+        keep: usize,
+        limit: usize,
+    ) -> Result<bool, String> {
         let thread = self.sessions[index].thread_mut();
         let len = store.len(thread.id)?;
-        if len == 0 {
+        if len <= keep {
             return Ok(false);
         }
-        thread.summarize(store, len, 3000)?;
+        let through = len - keep;
+        if thread
+            .summary
+            .as_ref()
+            .is_some_and(|summary| summary.through >= through)
+        {
+            return Ok(false);
+        }
+        thread.summarize(store, through, limit)?;
         Ok(true)
     }
 

@@ -21,6 +21,10 @@ pub(crate) struct Reasoning {
 }
 
 impl Reasoning {
+    pub(crate) fn text(&self) -> &str {
+        &self.text
+    }
+
     /// Keep a bounded UTF-8 prefix even when the UI misses several frames.
     pub(crate) fn append(&mut self, text: &str) {
         if self.truncated {

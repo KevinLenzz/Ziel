@@ -151,7 +151,9 @@ fn provider_failure_keeps_history_and_the_failed_turn_visible_and_retryable() {
             (provider::Role::User, "Retry".into())
         ]
     );
-    assert!(app.book.compact(index, &mut *app.store).unwrap());
+    // Fewer than four turns means there is no older history to summarize; the
+    // failed turn is already excluded from context.
+    assert!(!app.book.compact(index, &mut *app.store).unwrap());
     let compacted = app
         .book
         .context(index, &mut *app.store, "Retry", None, None, false)

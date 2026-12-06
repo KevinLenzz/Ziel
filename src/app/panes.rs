@@ -732,8 +732,7 @@ impl TabViewer for PaneViewer<'_, '_> {
             }
             PaneContent::Diff => {
                 if self.harness.book.is_repo_session(self.harness.selected) {
-                    self.harness
-                        .paint_work_pane(ui, self.art, body, &tab.content)
+                    self.harness.paint_diff(ui, self.art, body, tab.id)
                 } else {
                     // A Diff pane opened on a repository node must not keep
                     // showing Git content after switching to a plain node or

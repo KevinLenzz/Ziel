@@ -33,6 +33,8 @@ impl Harness {
             session_ui::restore(storage, config_io);
         let mut controls = SessionControls::for_book(&book);
         controls.config = config;
+        let (approval_tx, approval_rx) = mpsc::channel();
+        controls.approval_rx = Some(approval_rx);
         let selected = book.starting_session(3);
         let selected_chats = if book.sessions[selected].is_chat() {
             vec![selected]
@@ -125,6 +127,8 @@ impl Harness {
                 let ctx = ctx.clone();
                 move || ctx.request_repaint()
             }),
+            approval_tx,
+            background: crate::workspace::background::Background::new(),
             pane_bounds: Rect::NOTHING,
             pane_resizing: false,
             search: String::new(),
@@ -172,6 +176,23 @@ impl Harness {
 
     /// Turns queued status text into bottom-right toasts. Text notifications are
     /// transient; a saved image becomes the composer's link instead.
+    /// Moves at most one native approval request from the worker channel into
+    /// the modal slot. The worker remains blocked on its own response channel.
+    pub(crate) fn poll_approvals(&mut self, ctx: &egui::Context) {
+        if self.controls.approval.is_some() {
+            return;
+        }
+        let request = self
+            .controls
+            .approval_rx
+            .as_ref()
+            .and_then(|receiver| receiver.try_recv().ok());
+        if let Some(request) = request {
+            self.controls.approval = Some(request);
+            ctx.request_repaint();
+        }
+    }
+
     pub(crate) fn flush_status(&mut self, ctx: &egui::Context) {
         let notice = std::mem::replace(&mut self.status, Notice::Text(Cow::Borrowed("")));
         match notice {

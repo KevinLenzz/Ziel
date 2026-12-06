@@ -1,5 +1,6 @@
 mod agent;
 mod app;
+mod capabilities;
 
 pub(crate) use agent::{ai_config, desktop, runtime as agent_runtime, skills};
 pub(crate) use app::files::{
@@ -24,13 +25,13 @@ pub(crate) use dock::web;
 pub(crate) use dock::{file_tree, layout, pane_control, panes, terminal};
 pub(crate) use integrations::adapter::{editor as adapter_editor, ui as adapter_ui};
 pub(crate) use integrations::{
-    adapter, attachment_flow, attachments, documents, vision, voice, websearch,
+    adapter, attachment_flow, attachments, documents, mcp, vision, voice, websearch,
 };
 pub(crate) use provider::{files as provider_files, transport as provider_transport};
 pub(crate) use render::{code_block, editor, markdown, math, mermaid};
 pub(crate) use sessions::{
-    jobs as session_jobs, message_queue, prompts, reasoning, reply_meta, status as session_status,
-    store as session_store, worktree as session_worktree,
+    export as session_export, jobs as session_jobs, message_queue, prompts, reasoning, reply_meta,
+    status as session_status, store as session_store, worktree as session_worktree,
 };
 #[cfg(target_arch = "wasm32")]
 pub(crate) use ui::a11y_web;
@@ -596,6 +597,11 @@ struct Harness {
     /// UI-side queue for the `harness_pane` model tool. Requests arrive from
     /// the rig worker and are executed on this thread before the dock draws.
     pane_control: pane_control::Control,
+    /// Native shell workers send approval requests here. The receiver lives in
+    /// `SessionControls`; the worker blocks, never the egui thread.
+    approval_tx: mpsc::Sender<crate::capabilities::policy::ApprovalRequest>,
+    /// Native background jobs shared by the tool surface and the session UI.
+    background: crate::workspace::background::Background,
     pane_bounds: Rect,
     /// True from the press on a dock separator until the primary button is
     /// released. Formula overlays and background math work are suspended for

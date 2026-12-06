@@ -177,12 +177,83 @@ impl Harness {
         });
     }
 
+    /// Shared manual-compaction action for the composer button and `/compact`.
+    /// It refuses while the branch is generating so it never races transcript
+    /// appends or makes the in-flight context look compacted when it is not.
+    pub(crate) fn compact_context(&mut self) -> bool {
+        let thread = self.active_thread();
+        if self.controls.jobs.is_active(thread) {
+            self.status = "当前分支正在生成，完成后再压缩上下文".into();
+            return false;
+        }
+        match self.book.compact(self.selected, &mut *self.store) {
+            Ok(true) => {
+                self.status = "已压缩较早历史；最近对话保留原文，完整历史不变".into();
+                self.persist_sessions();
+                true
+            }
+            Ok(false) => {
+                self.status = "还没有更早的历史可压缩".into();
+                false
+            }
+            Err(error) => {
+                self.status = error.into();
+                false
+            }
+        }
+    }
+
+    /// Applies a model switch and, when the new model has a smaller advertised
+    /// context window, compacts older turns before the next send. An active job
+    /// already has its context snapshot; defer that compaction to the next
+    /// request instead of mutating the transcript summary under it.
+    pub(crate) fn after_model_switch(
+        &mut self,
+        index: usize,
+        old_window: Option<u32>,
+        new_window: Option<u32>,
+    ) {
+        let Some(new_window) = new_window else {
+            return;
+        };
+        let Some(old_window) = old_window else {
+            return;
+        };
+        if new_window >= old_window {
+            return;
+        }
+        let thread = self.book.sessions[index].thread().id;
+        if self.controls.jobs.is_active(thread) {
+            self.status =
+                "模型已切换；当前回复结束后，下一轮会按新上下文窗口自动压缩较早历史".into();
+            return;
+        }
+        match self
+            .book
+            .compact_for_window(index, &mut *self.store, Some(new_window))
+        {
+            Ok(true) => {
+                self.status = "模型已切换，并已按新上下文窗口压缩较早历史；最近对话保留原文".into();
+                self.persist_sessions();
+            }
+            Ok(false) => {
+                self.status = "模型已切换；现有历史无需压缩".into();
+                self.persist_sessions();
+            }
+            Err(error) => self.status = error.into(),
+        }
+    }
+
     pub(crate) fn config_menu(&mut self, button: &egui::Response, scale: f32) {
         let lang = self.book.language;
-        let session = &mut self.book.sessions[self.selected];
+        let selected = self.selected;
+        let session = &mut self.book.sessions[selected];
         let before = session.config.clone();
         let config = &mut session.config;
         let catalog = &self.controls.catalog;
+        let old_window = before
+            .selected_model(catalog)
+            .and_then(|model| model.capabilities.context_window);
         show_menu(button, scale, |ui| {
             ui.menu_button("模型", |ui| {
                 ai_config::model_submenu(ui, config, catalog, lang)
@@ -226,8 +297,15 @@ impl Harness {
             // A child may narrow its policy but cannot promote itself through its UI.
             config.permission = before.permission.delegated(config.permission);
         }
+        let model_changed = config.model != before.model;
+        let new_window = config
+            .selected_model(catalog)
+            .and_then(|model| model.capabilities.context_window);
         if *config != before {
             self.persist_sessions();
+        }
+        if model_changed {
+            self.after_model_switch(selected, old_window, new_window);
         }
     }
 

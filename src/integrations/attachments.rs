@@ -448,6 +448,59 @@ pub(crate) fn pick(ctx: egui::Context, title: &'static str) -> mpsc::Receiver<Pi
     platform::pick(ctx, title)
 }
 
+/// Reads one workspace-relative file selected from the composer's `/file`
+/// picker. It reuses the same limits and classification as the platform picker.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn load_workspace_file(
+    root: &std::path::Path,
+    relative: &str,
+) -> Result<Attachment, AttachmentError> {
+    use std::path::Component;
+
+    let relative = std::path::Path::new(relative);
+    if relative.is_absolute()
+        || relative.components().any(|component| {
+            matches!(
+                component,
+                Component::ParentDir | Component::RootDir | Component::Prefix(_)
+            )
+        })
+    {
+        return Err(AttachmentError::ReadFailed {
+            name: relative.display().to_string(),
+            detail: "path must stay inside the workspace".into(),
+        });
+    }
+    let canonical_root = root
+        .canonicalize()
+        .map_err(|error| AttachmentError::ReadFailed {
+            name: relative.display().to_string(),
+            detail: error.to_string(),
+        })?;
+    let path = canonical_root
+        .join(relative)
+        .canonicalize()
+        .map_err(|error| AttachmentError::ReadFailed {
+            name: relative.display().to_string(),
+            detail: error.to_string(),
+        })?;
+    if !path.starts_with(&canonical_root) {
+        return Err(AttachmentError::ReadFailed {
+            name: relative.display().to_string(),
+            detail: "path escapes the workspace".into(),
+        });
+    }
+    platform::load_path(&path)
+}
+
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn load_workspace_file(
+    _root: &std::path::Path,
+    _relative: &str,
+) -> Result<Attachment, AttachmentError> {
+    Err(AttachmentError::Unavailable)
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 mod platform {
     use std::{
@@ -497,7 +550,7 @@ mod platform {
         Ok(outcome)
     }
 
-    fn load_path(path: &Path) -> Result<Attachment, AttachmentError> {
+    pub(super) fn load_path(path: &Path) -> Result<Attachment, AttachmentError> {
         let name = path.file_name().map_or_else(
             || path.display().to_string(),
             |name| name.to_string_lossy().into_owned(),

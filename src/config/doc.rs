@@ -68,7 +68,11 @@ pub(crate) struct Document {
     #[serde(default)]
     pub desktop: crate::desktop::DesktopConfig,
     #[serde(default)]
+    pub mcp: Mcp,
+    #[serde(default)]
     pub keybindings: Vec<KeyBindingRecord>,
+    #[serde(default)]
+    pub local_skills: Vec<crate::sessions::LocalSkill>,
     #[serde(default)]
     pub node_templates: Vec<NodeTemplate>,
     #[serde(default)]
@@ -163,6 +167,12 @@ pub(crate) struct Documents {
     pub providers: Vec<DocProvider>,
 }
 
+#[derive(Default, Serialize, Deserialize)]
+pub(crate) struct Mcp {
+    #[serde(default)]
+    pub servers: Vec<crate::mcp::McpServer>,
+}
+
 #[derive(Serialize, Deserialize)]
 pub(crate) struct WorkspaceEntry {
     pub title: String,
@@ -221,7 +231,11 @@ impl Document {
                 providers: book.doc_providers.clone(),
             },
             desktop: book.desktop.clone(),
+            mcp: Mcp {
+                servers: book.mcp_servers.clone(),
+            },
             keybindings: book.keybindings.clone(),
+            local_skills: book.local_skills.clone(),
             node_templates: book.node_templates.clone(),
             workspaces: book
                 .workspaces
@@ -317,6 +331,33 @@ impl Document {
                 .any(|provider| provider.id == active)
         {
             return Err(format!("文档解析 active 指向不存在的提供方 {active}"));
+        }
+        let mut mcp_ids = HashSet::new();
+        let mut mcp_names = HashSet::new();
+        for server in &self.mcp.servers {
+            if !mcp_ids.insert(server.id) {
+                return Err(format!("MCP 服务器 id 重复：{}", server.id));
+            }
+            if !mcp_names.insert(server.name.trim().to_lowercase()) {
+                return Err(format!("MCP 服务器名称重复：{}", server.name));
+            }
+            server.validate()?;
+        }
+        let mut skill_names = HashSet::new();
+        for skill in &self.local_skills {
+            let name = skill.name.trim();
+            if name.is_empty() || skill.body.trim().is_empty() {
+                return Err("本地 skill 的名称和正文均为必填".into());
+            }
+            if name.len() > 128 || skill.summary.len() > 512 || skill.body.len() > 64 * 1024 {
+                return Err(format!("本地 skill「{name}」超过大小限制"));
+            }
+            if crate::skills::is_builtin_name(name) {
+                return Err(format!("本地 skill 不能与内置 skill 同名：{name}"));
+            }
+            if !skill_names.insert(name.to_lowercase()) {
+                return Err(format!("本地 skill 名称重复：{name}"));
+            }
         }
         let mut seen_templates = HashSet::new();
         for template in &self.node_templates {
@@ -472,7 +513,9 @@ impl Document {
             images,
             documents,
             desktop,
+            mcp,
             keybindings,
+            local_skills,
             node_templates,
             workspaces,
         } = self;
@@ -498,7 +541,9 @@ impl Document {
         book.doc_providers = documents.providers;
         book.active_doc_provider = documents.active;
         book.desktop = desktop;
+        book.mcp_servers = mcp.servers;
         book.keybindings = keybindings;
+        book.local_skills = local_skills;
         book.node_templates = node_templates;
         for (workspace, entry) in workspaces.into_iter().enumerate() {
             book.workspaces[workspace].title = entry.title.trim().to_owned();
@@ -621,7 +666,30 @@ mod tests {
     #[cfg_attr(not(target_arch = "wasm32"), test)]
     #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
     fn document_round_trips_every_configuration_section() {
-        let (book, session, node) = configured_book();
+        let (mut book, session, node) = configured_book();
+        book.mcp_servers.push(crate::mcp::McpServer {
+            id: 7,
+            name: "docs".into(),
+            enabled: true,
+            url: "https://example.test/mcp".into(),
+            ..Default::default()
+        });
+        book.local_skills.push(crate::sessions::LocalSkill {
+            name: "team-style".into(),
+            summary: "repo conventions".into(),
+            body: "Prefer small patches.".into(),
+        });
+        book.sessions[session].config.plan_mode = true;
+        book.sessions[session].config.sandbox =
+            crate::capabilities::policy::SandboxMode::WorkspaceWrite;
+        book.sessions[session].config.approval =
+            crate::capabilities::policy::ApprovalPolicy::OnRequest;
+        book.sessions[session].config.exec_rules = vec![crate::capabilities::policy::ExecRule {
+            prefix: "cargo test".into(),
+            action: crate::capabilities::policy::RuleAction::Allow,
+        }];
+        let mcp_servers = book.mcp_servers.clone();
+        let local_skills = book.local_skills.clone();
         let document = Document::from_book(&book);
         let toml = document.to_toml().unwrap();
         for section in [
@@ -634,6 +702,8 @@ mod tests {
             "[[images.providers]]",
             "[[documents.providers]]",
             "[desktop]",
+            "[[mcp.servers]]",
+            "[[local_skills]]",
             "[[node_templates]]",
             "[[workspaces]]",
             "[[workspaces.nodes]]",
@@ -654,6 +724,8 @@ mod tests {
         assert_eq!(restored.font_size, 18.);
         assert_eq!(restored.node_templates, templates);
         assert_eq!(restored.model_providers.len(), model_providers.len());
+        assert_eq!(restored.mcp_servers, mcp_servers);
+        assert_eq!(restored.local_skills, local_skills);
         assert_eq!(
             restored.desktop,
             crate::desktop::DesktopConfig {

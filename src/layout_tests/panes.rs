@@ -297,6 +297,10 @@ fn dock_panes_share_the_paper_background_and_clip_their_content() {
     let repo = harness.book.create(1, Some(node), "repo".into(), id, None);
     harness.conversations.push(Conversation::default());
     harness.selected = repo;
+    // A configured root keeps the Diff pane in its real view; this path is not
+    // a Git repo, so the pane shows the explicit read error. It is also a pure
+    // path on wasm, where `temp_dir()` panics because there is no filesystem.
+    harness.book.workspaces[1].root = Some(std::path::PathBuf::from("/workspace"));
     let bounds = Rect::from_min_size(Pos2::ZERO, Vec2::new(900., 600.));
     let render = |harness: &mut Harness| {
         let mut output = ctx.run_ui(
@@ -340,10 +344,10 @@ fn dock_panes_share_the_paper_background_and_clip_their_content() {
         .shapes
         .iter()
         .find_map(|shape| match &shape.shape {
-            egui::Shape::Text(text) if text.galley.text() == "diff" => Some(shape.clip_rect),
+            egui::Shape::Text(text) if text.galley.text() == "Git Diff" => Some(shape.clip_rect),
             _ => None,
         })
-        .expect("diff label painted");
+        .expect("diff heading painted");
     assert!(diff_text.width() < bounds.width());
 }
 
@@ -365,6 +369,10 @@ fn diff_pane_hides_git_content_after_switching_to_chat() {
     let repo = harness.book.create(1, Some(node), "repo".into(), id, None);
     harness.conversations.push(Conversation::default());
     harness.selected = repo;
+    // A configured root keeps the Diff pane in its real view; this path is not
+    // a Git repo, so the pane shows the explicit read error. It is also a pure
+    // path on wasm, where `temp_dir()` panics because there is no filesystem.
+    harness.book.workspaces[1].root = Some(std::path::PathBuf::from("/workspace"));
     let bounds = Rect::from_min_size(Pos2::ZERO, Vec2::new(900., 600.));
     let render = |harness: &mut Harness| {
         let mut output = ctx.run_ui(
@@ -395,12 +403,12 @@ fn diff_pane_hides_git_content_after_switching_to_chat() {
             .collect::<Vec<_>>()
             .join("\n")
     };
-    assert!(text(&render(&mut harness)).contains("diff"));
+    assert!(text(&render(&mut harness)).contains("Git Diff"));
     // Switching to Chat keeps the tab but replaces Git content with a notice.
     harness.selected = 0;
     let chat = text(&render(&mut harness));
     assert!(chat.contains("Diff 视图仅用于 Git 仓库节点"), "{chat}");
-    assert!(!chat.lines().any(|line| line == "diff"), "{chat}");
+    assert!(!chat.contains("Git Diff"), "{chat}");
 }
 
 #[cfg_attr(not(target_arch = "wasm32"), test)]
@@ -624,6 +632,7 @@ fn split_button_opens_view_picker_and_closable_panes_show_x() {
     let repo = harness.book.create(1, Some(node), "repo".into(), id, None);
     harness.conversations.push(Conversation::default());
     harness.selected = repo;
+    harness.book.workspaces[1].root = Some(std::path::PathBuf::from("/workspace"));
     let size = Vec2::new(950., 640.);
     let bounds = Rect::from_min_size(Pos2::ZERO, size);
     let render = |harness: &mut Harness, events| {
@@ -688,7 +697,7 @@ fn split_button_opens_view_picker_and_closable_panes_show_x() {
     let split = render(&mut harness, vec![]);
     assert!(
         split.shapes.iter().any(|shape| matches!(&shape.shape,
-            egui::Shape::Text(text) if text.galley.text() == "diff")),
+            egui::Shape::Text(text) if text.galley.text() == "Git Diff")),
         "the new pane should render the chosen diff view"
     );
 }

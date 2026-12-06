@@ -6,6 +6,7 @@ use eframe::egui::{self, RichText};
 use serde::{Deserialize, Serialize};
 
 use crate::{
+    capabilities::policy::{ApprovalPolicy, ExecRule, SandboxMode},
     i18n::{self, Key, Lang},
     provider::{DEMO_PROVIDER_ID, ModelDescriptor, ModelKey, ModelOption},
 };
@@ -53,6 +54,19 @@ pub(crate) struct AiConfig {
     pub(crate) thinking_on: bool,
     pub(crate) web_search_enabled: bool,
     pub(crate) permission: Permission,
+    /// Plan mode never grants write tools or shell, even when the permission
+    /// tier itself would. It is a per-session request for a proposed plan.
+    #[serde(default)]
+    pub(crate) plan_mode: bool,
+    /// Native shell confinement. The browser shares the setting for TOML
+    /// round-trips and rule evaluation, but has no local process to confine.
+    #[serde(default)]
+    pub(crate) sandbox: SandboxMode,
+    #[serde(default)]
+    pub(crate) approval: ApprovalPolicy,
+    /// Longest-prefix command rules applied before the sandbox.
+    #[serde(default)]
+    pub(crate) exec_rules: Vec<ExecRule>,
     thinking_id: Option<String>,
     effort_id: Option<String>,
 }
@@ -65,6 +79,10 @@ impl Default for AiConfig {
             thinking_on: false,
             web_search_enabled: false,
             permission: Permission::default(),
+            plan_mode: false,
+            sandbox: SandboxMode::default(),
+            approval: ApprovalPolicy::default(),
+            exec_rules: Vec::new(),
             thinking_id: None,
             effort_id: None,
         }

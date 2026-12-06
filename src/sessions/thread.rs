@@ -13,6 +13,7 @@ impl Session {
             worktree: None,
             archived: false,
             parent: None,
+            goal: None,
         }
     }
 }

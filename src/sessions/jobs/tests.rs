@@ -130,6 +130,7 @@ fn queued_remote_forwards_its_runtime_snapshot() {
                     ..RunPrompts::default()
                 },
                 review: Some(review),
+                mcp: None,
             },
         },
         || {},

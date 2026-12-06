@@ -525,6 +525,46 @@ fn real_endpoint_context_drops_demo_disclaimers() {
 
 #[cfg_attr(not(target_arch = "wasm32"), test)]
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+fn goal_and_plan_mode_are_injected_and_paused_goal_is_omitted() {
+    let mut book = Book::new();
+    let mut store = session_store::memory();
+    book.sessions[0].goal = Some(Goal {
+        objective: "完成迁移并保持测试通过".into(),
+        paused: false,
+    });
+    book.sessions[0].config.plan_mode = true;
+    let context = book
+        .context(0, &mut *store, "下一步", None, None, false)
+        .unwrap();
+    assert!(
+        context
+            .iter()
+            .any(|(role, text)| *role == Role::User && text.contains("完成迁移并保持测试通过"))
+    );
+    assert!(
+        context
+            .iter()
+            .any(|(role, text)| *role == Role::User && text.contains("计划模式"))
+    );
+
+    book.sessions[0].goal.as_mut().unwrap().paused = true;
+    let context = book
+        .context(0, &mut *store, "下一步", None, None, false)
+        .unwrap();
+    assert!(
+        !context
+            .iter()
+            .any(|(_, text)| text.contains("完成迁移并保持测试通过"))
+    );
+    assert!(
+        context
+            .iter()
+            .any(|(role, text)| *role == Role::User && text.contains("计划模式"))
+    );
+}
+
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
 fn model_switch_fork_and_resume_keep_history_independent() {
     let mut book = Book::demo(&["one"]);
     let mut store = session_store::memory();
@@ -574,13 +614,65 @@ fn compaction_does_not_limit_paging_to_first_turn() {
         "{summary}"
     );
     assert!(summary.contains("\"trust\":\"historical\""), "{summary}");
-    assert!(book.compact(0, &mut *store).unwrap());
+    book.compact(0, &mut *store).unwrap();
     assert_eq!(store.len(1).unwrap(), 70);
     assert!(
         store.page(1, 1, PAGE_SIZE).unwrap()[0]
             .question
             .starts_with("0:")
     );
+}
+
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+fn manual_compaction_keeps_the_newest_turns_in_full() {
+    let mut book = Book::new();
+    let mut store = session_store::memory();
+    let thread = book.sessions[0].thread().id;
+    for index in 0..10 {
+        store
+            .append(thread, &pair(&format!("question {index}")))
+            .unwrap();
+    }
+    assert!(book.compact(0, &mut *store).unwrap());
+    let summary = book.sessions[0].threads[0]
+        .summary
+        .as_ref()
+        .expect("summary exists");
+    assert_eq!(summary.through, 6);
+    let context = book
+        .context(0, &mut *store, "next", Some(8192), None, false)
+        .unwrap();
+    assert!(
+        context
+            .iter()
+            .any(|(_, text)| text.contains("早期历史摘要"))
+    );
+    assert!(context.iter().any(|(_, text)| text.contains("question 9")));
+    assert!(context.iter().any(|(_, text)| text.contains("question 7")));
+}
+
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+fn smaller_model_window_keeps_a_smaller_recent_tail() {
+    let mut book = Book::new();
+    let mut store = session_store::memory();
+    let thread = book.sessions[0].thread().id;
+    for index in 0..10 {
+        store
+            .append(thread, &pair(&format!("old {index}")))
+            .unwrap();
+    }
+    assert!(book.compact_for_window(0, &mut *store, Some(2048)).unwrap());
+    assert_eq!(
+        book.sessions[0].threads[0]
+            .summary
+            .as_ref()
+            .unwrap()
+            .through,
+        8
+    );
+    assert!(!book.compact_for_window(0, &mut *store, Some(2048)).unwrap());
 }
 
 #[cfg_attr(not(target_arch = "wasm32"), test)]

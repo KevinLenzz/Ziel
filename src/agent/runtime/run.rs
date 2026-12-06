@@ -58,7 +58,12 @@ fn start_native(
 async fn run(configured: ConfiguredRun, signals: Arc<Signals>, mut emit: impl FnMut(RunEvent)) {
     let ConfiguredRun {
         request,
-        runtime: RuntimeOptions { prompts, review },
+        runtime:
+            RuntimeOptions {
+                prompts,
+                review,
+                mcp,
+            },
     } = configured;
     let cancel = Arc::clone(&signals.cancel);
     if cancel.load(Ordering::Relaxed) {
@@ -109,7 +114,9 @@ async fn run(configured: ConfiguredRun, signals: Arc<Signals>, mut emit: impl Fn
             .into_tool(prompts.web_search_description),
         );
     }
-    let offer_skills = attachments.has_unparsed_documents() || pane_control.is_some();
+    let offer_skills = attachments.has_unparsed_documents()
+        || pane_control.is_some()
+        || !prompts.local_skills.is_empty();
     if let Some(control) = pane_control {
         tools.push(pane_tool(control, terminal_input, prompts.pane_description));
     }
@@ -125,6 +132,9 @@ async fn run(configured: ConfiguredRun, signals: Arc<Signals>, mut emit: impl Fn
     if let Some(workspace) = workspace {
         tools.extend(crate::workspace_tools::tools(workspace));
     }
+    if let Some(mcp) = mcp {
+        tools.push(crate::mcp::tool(mcp));
+    }
     // Read-only discovery documents the pane contract and explains what users
     // can do if the attachment fallback chain cannot read a file.
     if offer_skills {
@@ -132,6 +142,7 @@ async fn run(configured: ConfiguredRun, signals: Arc<Signals>, mut emit: impl Fn
             prompts.find_skills_description,
             prompts.read_skill_description,
             prompts.skills,
+            prompts.local_skills,
         ));
     }
     let endpoint = Endpoint {

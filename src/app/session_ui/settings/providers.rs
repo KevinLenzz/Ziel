@@ -255,6 +255,201 @@ impl Harness {
         }
     }
 
+    /// MCP servers. The list lives in the book and the TOML mirror; stdio rows
+    /// remain visible in the browser build but are explicitly unavailable there.
+    pub(crate) fn mcp_tab(&mut self, ui: &mut egui::Ui, scale: f32) {
+        let lang = self.book.language;
+        ui.heading(i18n::t(lang, Key::McpTitle));
+        ui.label(i18n::t(lang, Key::McpHint));
+        if cfg!(target_arch = "wasm32") {
+            ui.colored_label(ui.visuals().warn_fg_color, i18n::t(lang, Key::McpStdioWasm));
+        }
+        let mut changed = false;
+        let mut remove = None;
+        for index in 0..self.book.mcp_servers.len() {
+            let id = self.book.mcp_servers[index].id;
+            let initial = self.book.mcp_servers[index].args.join("\n");
+            let args = self.controls.mcp_args.entry(id).or_insert(initial);
+            let server = &mut self.book.mcp_servers[index];
+            ui.push_id(("mcp-server", id), |ui| {
+                crate::widgets::settings_card(ui, |ui| {
+                    let row_height = button_row_height(ui);
+                    labeled_row(ui, row_height, |ui| {
+                        changed |= ui
+                            .checkbox(&mut server.enabled, i18n::t(lang, Key::McpEnabled))
+                            .changed();
+                        let name = ui.add(
+                            egui::TextEdit::singleline(&mut server.name)
+                                .desired_width(180.)
+                                .hint_text(i18n::t(lang, Key::McpName)),
+                        );
+                        changed |= name.changed();
+                        if ui.button(i18n::t(lang, Key::McpRemove)).clicked() {
+                            remove = Some(index);
+                        }
+                    });
+                    changed |= labeled_input(ui, i18n::t(lang, Key::McpCommand), |ui, label_id| {
+                        let field = ui.add_enabled(
+                            !cfg!(target_arch = "wasm32"),
+                            egui::TextEdit::singleline(&mut server.command)
+                                .desired_width(320.)
+                                .hint_text("npx / path/to/server"),
+                        );
+                        field.labelled_by(label_id).changed()
+                    });
+                    changed |= labeled_input(ui, i18n::t(lang, Key::McpArgs), |ui, label_id| {
+                        let field = ui.add(
+                            egui::TextEdit::multiline(args)
+                                .desired_rows(2)
+                                .desired_width(f32::INFINITY)
+                                .hint_text("一行一个参数"),
+                        );
+                        field.labelled_by(label_id).changed()
+                    });
+                    changed |= labeled_input(ui, i18n::t(lang, Key::McpUrl), |ui, label_id| {
+                        let field = ui.add(
+                            egui::TextEdit::singleline(&mut server.url)
+                                .desired_width(380.)
+                                .hint_text("https://… 或 http://127.0.0.1:3000/mcp"),
+                        );
+                        field.labelled_by(label_id).changed()
+                    });
+                    changed |= labeled_input(ui, i18n::t(lang, Key::McpBearer), |ui, label_id| {
+                        let field = ui.add(
+                            egui::TextEdit::singleline(&mut server.bearer)
+                                .password(true)
+                                .desired_width(260.),
+                        );
+                        field.labelled_by(label_id).changed()
+                    });
+                    changed |= ui
+                        .checkbox(&mut server.read_only, i18n::t(lang, Key::McpReadOnly))
+                        .changed();
+                });
+            });
+        }
+        let _ = scale;
+        if ui.button(i18n::t(lang, Key::McpAdd)).clicked() {
+            let id = self
+                .book
+                .mcp_servers
+                .iter()
+                .map(|server| server.id)
+                .max()
+                .unwrap_or(0)
+                + 1;
+            let server = crate::mcp::McpServer::new(id);
+            self.controls.mcp_args.insert(id, String::new());
+            self.book.mcp_servers.push(server);
+            changed = true;
+        }
+        if let Some(index) = remove {
+            let id = self.book.mcp_servers[index].id;
+            self.controls.mcp_args.remove(&id);
+            self.book.mcp_servers.remove(index);
+            changed = true;
+        }
+        if changed {
+            for index in 0..self.book.mcp_servers.len() {
+                let id = self.book.mcp_servers[index].id;
+                if let Some(args) = self.controls.mcp_args.get(&id) {
+                    self.book.mcp_servers[index].args = args
+                        .lines()
+                        .map(str::trim)
+                        .filter(|line| !line.is_empty())
+                        .map(str::to_owned)
+                        .collect();
+                }
+            }
+            self.persist_sessions();
+        }
+    }
+
+    /// Built-in skills are read-only here; local skills are ordinary config
+    /// rows. The same list is used by `find_skills` and the composer picker.
+    pub(crate) fn skills_tab(&mut self, ui: &mut egui::Ui, scale: f32) {
+        let lang = self.book.language;
+        ui.heading(i18n::t(lang, Key::SkillsTitle));
+        ui.label(i18n::t(lang, Key::SkillsHint));
+        if ui.button(i18n::t(lang, Key::SkillsImport)).clicked() {
+            self.pick_skill_files(ui.ctx());
+        }
+        ui.separator();
+        ui.strong(i18n::t(lang, Key::SkillsBuiltin));
+        for skill in crate::skills::all(&self.book.prompts, &[]) {
+            ui.label(format!("{} · {}", skill.name, skill.summary));
+        }
+        ui.separator();
+        ui.strong(i18n::t(lang, Key::SkillsLocal));
+        let mut changed = false;
+        let mut remove = None;
+        for index in 0..self.book.local_skills.len() {
+            let skill = &mut self.book.local_skills[index];
+            ui.push_id(("local-skill", index), |ui| {
+                crate::widgets::settings_card(ui, |ui| {
+                    let row_height = button_row_height(ui);
+                    labeled_row(ui, row_height, |ui| {
+                        ui.label(i18n::t(lang, Key::SkillsName));
+                        let name = ui.add(
+                            egui::TextEdit::singleline(&mut skill.name)
+                                .desired_width(220.)
+                                .hint_text("my-skill"),
+                        );
+                        changed |= name.changed();
+                        if ui.button(i18n::t(lang, Key::SkillsRemove)).clicked() {
+                            remove = Some(index);
+                        }
+                    });
+                    changed |=
+                        labeled_input(ui, i18n::t(lang, Key::SkillsSummary), |ui, label_id| {
+                            let field = ui.add(
+                                egui::TextEdit::singleline(&mut skill.summary)
+                                    .desired_width(420.)
+                                    .hint_text("When to use this skill"),
+                            );
+                            field.labelled_by(label_id).changed()
+                        });
+                    changed |= labeled_input(ui, i18n::t(lang, Key::SkillsBody), |ui, label_id| {
+                        let field = ui.add(
+                            egui::TextEdit::multiline(&mut skill.body)
+                                .desired_rows(5)
+                                .desired_width(f32::INFINITY),
+                        );
+                        let field = field.labelled_by(label_id);
+                        clipboard::edit_menu(&field, scale);
+                        field.changed()
+                    });
+                });
+            });
+        }
+        if ui.button(i18n::t(lang, Key::SkillsAdd)).clicked() {
+            let mut index = self.book.local_skills.len() + 1;
+            let mut name = format!("local-skill-{index}");
+            while self
+                .book
+                .local_skills
+                .iter()
+                .any(|skill| skill.name.eq_ignore_ascii_case(&name))
+            {
+                index += 1;
+                name = format!("local-skill-{index}");
+            }
+            self.book.local_skills.push(crate::sessions::LocalSkill {
+                name,
+                summary: String::new(),
+                body: "描述这个 skill 的用途和使用流程。".into(),
+            });
+            changed = true;
+        }
+        if let Some(index) = remove {
+            self.book.local_skills.remove(index);
+            changed = true;
+        }
+        if changed {
+            self.persist_sessions();
+        }
+    }
+
     pub(crate) fn web_tab(&mut self, ui: &mut egui::Ui) {
         let lang = self.book.language;
         // Finish a previous test before borrowing the provider list for editing.

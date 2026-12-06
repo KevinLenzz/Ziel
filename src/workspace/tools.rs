@@ -13,10 +13,12 @@
 //! - `Auto` / `FullControl`: all of the above plus `shell`.
 //!
 //! File tools canonicalize the workspace root and reject absolute paths, `..`,
-//! symlinked parents and symlinked write targets. `shell` is intentionally not
-//! sandboxed: it inherits the app user's permissions, runs with the workspace as
-//! its working directory, and is only offered in the two high-trust modes. Its
-//! output is capped and the whole process group is killed after the timeout.
+//! symlinked parents and symlinked write targets. `shell` runs with the
+//! workspace as its working directory, applies the configured longest-prefix
+//! rules, optionally asks the UI for approval, and can be wrapped in bubblewrap.
+//! If a sandbox is requested but `bwrap` is unavailable, the command fails
+//! instead of silently falling back to unconfined execution. Its output is
+//! capped and the whole process group is killed after the timeout.
 
 #[cfg(not(target_arch = "wasm32"))]
 mod native {
@@ -26,14 +28,19 @@ mod native {
         io::{self, Read, Write},
         path::{Component, Path, PathBuf},
         process::{Command, Stdio},
-        sync::mpsc,
+        sync::{Arc, mpsc},
         time::{Duration, Instant},
     };
 
     use serde::Deserialize;
     use ziel_agent_core::{Tool, ToolError, ToolErrorKind, ToolOutput};
 
-    use crate::ai_config::Permission;
+    use crate::{
+        ai_config::Permission,
+        capabilities::policy::{
+            self, ApprovalPolicy, ApprovalRequest, Decision, ExecRule, SandboxMode,
+        },
+    };
 
     const MAX_READ_BYTES: u64 = 512 * 1024;
     const MAX_WRITE_BYTES: usize = 512 * 1024;
@@ -57,24 +64,154 @@ mod native {
     const GREP_DESCRIPTION: &str = "Search UTF-8 text files inside the workspace with a Rust regular expression. `path` defaults to the workspace root and may be a file or directory. Returns `path:line:text` rows. Read-only.";
     const WRITE_FILE_DESCRIPTION: &str = "Create or replace a UTF-8 text file inside the workspace. Requires Accept edits, Auto or Full control permission. Paths are workspace-relative and symlinks are refused.";
     const APPLY_PATCH_DESCRIPTION: &str = "Replace an exact block of text in a workspace file. `old_text` must occur once unless `replace_all` is true; include enough context to make the match unique. Requires Accept edits, Auto or Full control permission.";
-    const SHELL_DESCRIPTION: &str = "Run a shell command on the native app with `/bin/sh -c`, using the workspace (or a workspace-relative `cwd`) as the working directory. The process is not sandboxed and inherits the app user's permissions. Output is capped at 64 KiB per stream and the process group is killed after `timeout_ms`. Requires Auto or Full control permission.";
+    const SHELL_DESCRIPTION: &str = "Run a shell command on the native app with `/bin/sh -c`, using the workspace (or a workspace-relative `cwd`) as the working directory. Longest-prefix exec rules may allow, ask or deny the command. If a sandbox mode is configured, the process runs through bubblewrap; a missing `bwrap` fails closed. Output is capped at 64 KiB per stream and the process group is killed after `timeout_ms`. Requires Auto or Full control permission.";
 
     /// Snapshot of one session's native workspace capability. The root is
     /// canonicalized once so later tool calls cannot be redirected through a
     /// replaced workspace symlink.
-    #[derive(Clone, Debug)]
+    #[derive(Clone)]
     pub(crate) struct Access {
         root: PathBuf,
         permission: Permission,
+        sandbox: SandboxMode,
+        approval: ApprovalPolicy,
+        rules: Arc<[ExecRule]>,
+        approval_tx: Option<mpsc::Sender<ApprovalRequest>>,
+        background: Option<crate::workspace::background::Background>,
     }
 
     impl Access {
+        /// Test/legacy constructor: unconfined and rule-free. Production sends
+        /// use [`Access::with_policy`] with the session's captured settings.
+        #[cfg(test)]
         pub(crate) fn new(root: PathBuf, permission: Permission) -> Option<Self> {
+            Self::with_policy(
+                root,
+                permission,
+                SandboxMode::Off,
+                ApprovalPolicy::Never,
+                Vec::new(),
+                None,
+                None,
+            )
+        }
+
+        pub(crate) fn with_policy(
+            root: PathBuf,
+            permission: Permission,
+            sandbox: SandboxMode,
+            approval: ApprovalPolicy,
+            rules: Vec<ExecRule>,
+            approval_tx: Option<mpsc::Sender<ApprovalRequest>>,
+            background: Option<crate::workspace::background::Background>,
+        ) -> Option<Self> {
             if permission == Permission::ChatOnly {
                 return None;
             }
             let root = root.canonicalize().ok()?;
-            root.is_dir().then_some(Self { root, permission })
+            root.is_dir().then_some(Self {
+                root,
+                permission,
+                sandbox,
+                approval,
+                rules: rules.into(),
+                approval_tx,
+                background,
+            })
+        }
+
+        /// Applies longest-prefix rules and, when configured, blocks on the UI
+        /// approval channel. The worker may wait, but the egui thread never does.
+        fn authorize(&self, command: &str, cwd: &Path) -> Result<(), String> {
+            match policy::evaluate(&self.rules, command) {
+                Decision::Allow => Ok(()),
+                Decision::Deny => Err("命令被当前会话的 execpolicy 规则禁止。".into()),
+                Decision::Ask if self.approval == ApprovalPolicy::Never => Ok(()),
+                Decision::Ask => {
+                    let Some(sender) = &self.approval_tx else {
+                        return Err("命令需要审批，但当前构建没有可用的审批界面。".into());
+                    };
+                    let (reply, receiver) = mpsc::sync_channel(1);
+                    sender
+                        .send(ApprovalRequest {
+                            command: command.to_owned(),
+                            cwd: cwd.display().to_string(),
+                            reply,
+                        })
+                        .map_err(|_| "审批请求未能送达界面。".to_owned())?;
+                    match receiver.recv_timeout(Duration::from_secs(300)) {
+                        Ok(true) => Ok(()),
+                        Ok(false) => Err("用户拒绝了该命令。".into()),
+                        Err(_) => Err("等待命令审批超时。".into()),
+                    }
+                }
+            }
+        }
+
+        /// Builds the process without a shell around bubblewrap itself.
+        fn command(&self, command: &str, cwd: &Path) -> Result<Command, String> {
+            if self.sandbox == SandboxMode::Off {
+                let mut process = Command::new("/bin/sh");
+                process.arg("-c").arg(command);
+                return Ok(process);
+            }
+            if !policy::native_sandbox_supported() {
+                return Err("当前目标不能运行本地沙箱。".into());
+            }
+            let bwrap = find_bwrap().ok_or_else(|| {
+                "已启用命令沙箱，但找不到 bwrap；请安装 bubblewrap 或关闭沙箱。".to_owned()
+            })?;
+            let mut process = Command::new(bwrap);
+            process
+                .arg("--die-with-parent")
+                .arg("--unshare-pid")
+                .args(["--ro-bind", "/", "/"])
+                .args(["--dev", "/dev"])
+                .args(["--proc", "/proc"])
+                .args(["--tmpfs", "/tmp"]);
+            match self.sandbox {
+                SandboxMode::WorkspaceWrite => {
+                    process.arg("--bind").arg(&self.root).arg(&self.root);
+                }
+                SandboxMode::ReadOnly => {
+                    process.arg("--unshare-net");
+                }
+                SandboxMode::Off => unreachable!(),
+            }
+            process
+                .arg("--chdir")
+                .arg(cwd)
+                .arg("--")
+                .arg("/bin/sh")
+                .arg("-c")
+                .arg(command);
+            Ok(process)
+        }
+
+        /// Start a command that outlives the tool call. The same policy and
+        /// approval checks as the foreground shell apply; stdout/stderr are
+        /// drained by reader threads so the child cannot block on a full pipe.
+        fn start_background(&self, command: &str, cwd: Option<&str>) -> Result<u64, String> {
+            let command = command.trim();
+            if command.is_empty() || command.len() > MAX_SHELL_COMMAND_BYTES {
+                return Err("命令为空或超过 16 KiB".into());
+            }
+            let cwd = match cwd.map(str::trim) {
+                None | Some("") | Some(".") => self.root.clone(),
+                Some(relative) => self.existing_path(relative, Some(true))?,
+            };
+            self.authorize(command, &cwd)?;
+            let mut process = self.command(command, &cwd)?;
+            #[cfg(unix)]
+            {
+                use std::os::unix::process::CommandExt;
+                process.process_group(0);
+            }
+            let background = self
+                .background
+                .as_ref()
+                .ok_or_else(|| "后台任务管理器不可用。".to_owned())?;
+            background.start(process, &cwd, command, self.root.clone())
         }
 
         fn read_text(&self, relative: &str) -> Result<String, String> {
@@ -248,10 +385,9 @@ mod native {
                 None | Some("") | Some(".") => self.root.clone(),
                 Some(relative) => self.existing_path(relative, Some(true))?,
             };
-            let mut process = Command::new("/bin/sh");
+            self.authorize(command, &cwd)?;
+            let mut process = self.command(command, &cwd)?;
             process
-                .arg("-c")
-                .arg(command)
                 .current_dir(&cwd)
                 .stdin(Stdio::null())
                 .stdout(Stdio::piped())
@@ -427,6 +563,12 @@ mod native {
             access.permission,
             Permission::Auto | Permission::FullControl
         ) {
+            if access.background.is_some() {
+                tools.push(background_shell_tool(access.clone()));
+                tools.push(background_output_tool(access.clone()));
+                tools.push(background_stop_tool(access.clone()));
+                tools.push(background_list_tool(access.clone()));
+            }
             tools.push(shell_tool(access));
         }
         tools
@@ -743,6 +885,144 @@ mod native {
         )
     }
 
+    #[derive(Deserialize)]
+    struct BackgroundShellArgs {
+        command: String,
+        #[serde(default)]
+        cwd: Option<String>,
+    }
+
+    #[derive(Deserialize)]
+    struct BackgroundOutputArgs {
+        id: u64,
+        #[serde(default)]
+        after: Option<usize>,
+    }
+
+    #[derive(Deserialize)]
+    struct BackgroundStopArgs {
+        id: u64,
+    }
+
+    fn background_shell_tool(access: Access) -> Tool {
+        Tool::new(
+            "background_shell",
+            "Start a long-running shell command in the background on the native app. Returns a job id. Use background_output to read incremental output and background_stop to terminate it. The same execpolicy, approval and sandbox settings as `shell` apply.",
+            serde_json::json!({
+                "type": "object",
+                "properties": {
+                    "command": { "type": "string", "description": "Command passed to `/bin/sh -c` (maximum 16 KiB)." },
+                    "cwd": { "type": "string", "description": "Optional workspace-relative working directory." }
+                },
+                "required": ["command"]
+            }),
+            move |args| {
+                let access = access.clone();
+                Box::pin(async move {
+                    let args: BackgroundShellArgs = crate::agent_runtime::decode_tool_args(args)?;
+                    let id = access
+                        .start_background(&args.command, args.cwd.as_deref())
+                        .map_err(tool_error)?;
+                    Ok(ToolOutput::UntrustedData(
+                        serde_json::json!({ "id": id }).to_string(),
+                    ))
+                })
+            },
+        )
+    }
+
+    fn background_output_tool(access: Access) -> Tool {
+        Tool::new(
+            "background_output",
+            "Read new output from a background job. Pass the byte offset returned by the previous call as `after`; the default is 0. Output is bounded.",
+            serde_json::json!({
+                "type": "object",
+                "properties": {
+                    "id": { "type": "integer", "description": "Job id from background_shell or background_list." },
+                    "after": { "type": "integer", "minimum": 0, "description": "Byte offset already read (default 0)." }
+                },
+                "required": ["id"]
+            }),
+            move |args| {
+                let access = access.clone();
+                Box::pin(async move {
+                    let args: BackgroundOutputArgs = crate::agent_runtime::decode_tool_args(args)?;
+                    let after = args.after.unwrap_or(0);
+                    let Some(background) = access.background.as_ref() else {
+                        return Err(tool_error("后台任务管理器不可用".into()));
+                    };
+                    let text = background
+                        .output_for(args.id, after, &access.root)
+                        .map_err(tool_error)?;
+                    let next = after.saturating_add(text.len());
+                    let info = background
+                        .list_for(&access.root)
+                        .into_iter()
+                        .find(|job| job.id == args.id);
+                    Ok(ToolOutput::UntrustedData(
+                        serde_json::json!({
+                            "id": args.id,
+                            "text": text,
+                            "next": next,
+                            "running": info.as_ref().is_some_and(|job| job.running),
+                            "exit_code": info.and_then(|job| job.exit_code),
+                        })
+                        .to_string(),
+                    ))
+                })
+            },
+        )
+    }
+
+    fn background_stop_tool(access: Access) -> Tool {
+        Tool::new(
+            "background_stop",
+            "Stop one background job and its process group.",
+            serde_json::json!({
+                "type": "object",
+                "properties": {
+                    "id": { "type": "integer", "description": "Job id from background_shell or background_list." }
+                },
+                "required": ["id"]
+            }),
+            move |args| {
+                let access = access.clone();
+                Box::pin(async move {
+                    let args: BackgroundStopArgs = crate::agent_runtime::decode_tool_args(args)?;
+                    let Some(background) = access.background.as_ref() else {
+                        return Err(tool_error("后台任务管理器不可用".into()));
+                    };
+                    background
+                        .stop_for(args.id, &access.root)
+                        .map_err(tool_error)?;
+                    Ok(ToolOutput::UntrustedData(
+                        serde_json::json!({ "id": args.id, "stopped": true }).to_string(),
+                    ))
+                })
+            },
+        )
+    }
+
+    fn background_list_tool(access: Access) -> Tool {
+        Tool::new(
+            "background_list",
+            "List background jobs started by this app.",
+            serde_json::json!({ "type": "object", "properties": {} }),
+            move |_args| {
+                let access = access.clone();
+                Box::pin(async move {
+                    let Some(background) = access.background.as_ref() else {
+                        return Err(tool_error("后台任务管理器不可用".into()));
+                    };
+                    Ok(ToolOutput::UntrustedData(
+                        serde_json::to_string(&background.list_for(&access.root))
+                            .unwrap_or_else(|_| "[]".into()),
+                    ))
+                })
+            },
+        )
+    }
+
     fn tool_error(message: String) -> ToolError {
         ToolError::new(ToolErrorKind::Other, message)
     }
@@ -861,6 +1141,25 @@ mod native {
     }
 
     #[cfg(unix)]
+    /// Resolve `bwrap` once for this command. PATH is inherited from the app,
+    /// not from the model or workspace, so a repository cannot shadow the
+    /// sandbox binary with its own file.
+    fn find_bwrap() -> Option<PathBuf> {
+        const TRUSTED_PATHS: &[&str] = &["/usr/bin/bwrap", "/bin/bwrap", "/usr/local/bin/bwrap"];
+        if let Some(found) = TRUSTED_PATHS
+            .iter()
+            .map(PathBuf::from)
+            .find(|path| path.is_file())
+        {
+            return Some(found);
+        }
+        std::env::var_os("PATH").and_then(|paths| {
+            std::env::split_paths(&paths)
+                .map(|dir| dir.join("bwrap"))
+                .find(|path| path.is_file())
+        })
+    }
+
     fn kill_process_group(pid: u32) {
         if let Ok(pid) = i32::try_from(pid) {
             // SAFETY: `process_group(0)` made the child's pid the process-group
@@ -913,6 +1212,7 @@ mod native {
         text: String,
     }
 
+    #[derive(Debug)]
     struct ShellResult {
         exit_code: Option<i32>,
         timed_out: bool,
@@ -944,6 +1244,49 @@ mod native {
             let access =
                 Access::new(root.clone(), permission).expect("temporary workspace is usable");
             (root, access)
+        }
+
+        #[test]
+        fn exec_rules_deny_before_a_process_is_spawned() {
+            let root = temp_root("policy-deny");
+            fs::create_dir_all(&root).unwrap();
+            let access = Access::with_policy(
+                root,
+                Permission::FullControl,
+                SandboxMode::Off,
+                ApprovalPolicy::Never,
+                vec![ExecRule {
+                    prefix: "rm -rf /".into(),
+                    action: crate::capabilities::policy::RuleAction::Deny,
+                }],
+                None,
+                None,
+            )
+            .unwrap();
+            let error = access
+                .shell("rm -rf /tmp/ziel-test", None, Duration::from_secs(1))
+                .unwrap_err();
+            assert!(error.contains("execpolicy"));
+        }
+
+        #[test]
+        fn on_request_without_an_approval_channel_fails_closed() {
+            let root = temp_root("policy-approval");
+            fs::create_dir_all(&root).unwrap();
+            let access = Access::with_policy(
+                root,
+                Permission::FullControl,
+                SandboxMode::Off,
+                ApprovalPolicy::OnRequest,
+                Vec::new(),
+                None,
+                None,
+            )
+            .unwrap();
+            let error = access
+                .shell("true", None, Duration::from_secs(1))
+                .unwrap_err();
+            assert!(error.contains("审批"));
         }
 
         #[test]
@@ -1095,11 +1438,14 @@ mod native {
 
 #[cfg(target_arch = "wasm32")]
 mod web {
-    use std::path::PathBuf;
+    use std::{path::PathBuf, sync::mpsc};
 
     use ziel_agent_core::Tool;
 
-    use crate::ai_config::Permission;
+    use crate::{
+        ai_config::Permission,
+        capabilities::policy::{ApprovalPolicy, ApprovalRequest, ExecRule, SandboxMode},
+    };
 
     /// The browser has no local filesystem or process API. Keeping this type
     /// constructible but always `None` makes the shared send path explicit:
@@ -1108,7 +1454,20 @@ mod web {
     pub(crate) struct Access;
 
     impl Access {
+        #[cfg(test)]
         pub(crate) fn new(_root: PathBuf, _permission: Permission) -> Option<Self> {
+            None
+        }
+
+        pub(crate) fn with_policy(
+            _root: PathBuf,
+            _permission: Permission,
+            _sandbox: SandboxMode,
+            _approval: ApprovalPolicy,
+            _rules: Vec<ExecRule>,
+            _approval_tx: Option<mpsc::Sender<ApprovalRequest>>,
+            _background: Option<crate::workspace::background::Background>,
+        ) -> Option<Self> {
             None
         }
     }

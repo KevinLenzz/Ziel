@@ -7,6 +7,54 @@ the alpha stage; APIs, storage formats, and UI behavior may change before 1.0.
 
 ## [Unreleased]
 
+### Added
+
+- The Diff pane now renders a bounded real `git diff HEAD` snapshot on native
+  Linux, including untracked files, with file/hunk line numbers, Refresh, and a
+  text-only Code review action. The browser build can parse a pasted unified
+  diff; a missing repository shows an explicit error instead of a placeholder.
+- Per-session command safety: `sandbox` (off, workspace-write, read-only),
+  `approval` (never, on-request), and longest-prefix `exec_rules`. Native shell
+  commands can ask for one-time approval and run through bubblewrap; a missing
+  `bwrap` fails closed. The browser keeps the configuration but has no local
+  process to confine.
+- Model Context Protocol servers (`[[mcp.servers]]`) with native stdio and
+  shared HTTP transports, a model-facing `mcp` list/call tool, and a settings
+  page. HTTP works in the browser when the endpoint allows CORS; stdio rows are
+  desktop-only and explicitly unavailable on Web.
+- Session goals with pause/resume/clear, a read-only Plan mode, and native
+  background jobs (`background_shell`, `background_output`, `background_stop`,
+  `background_list`) with a job list in session management.
+- Session management can copy the current branch as bounded JSONL events. This
+  is the shared, server-free automation surface on both native and Web; it does
+  not start a headless agent or server.
+- Manual compaction (`/compact` or the composer button) now keeps the newest
+  four turns in full and summarizes only older history. Switching to a model
+  with a smaller context window compacts idle sessions immediately; generating
+  sessions defer compaction to the next send and use the new endpoint/model
+  snapshot.
+- The composer has an inline `/` picker with scrollable cards for commands,
+  models, skills, workspace files, and permissions. Commands and the existing
+  GUI controls share the same state paths, so they cannot diverge.
+- Built-in skills and user-local skills share the `/skills` list and the More →
+  Skills page. Local skills are stored in `[[local_skills]]`, can be imported
+  from a local text/Markdown file, and are returned to the model as untrusted
+  data.
+
+### Changed
+
+- The Web build now documents and labels its direct local-endpoint model:
+  the static wasm page performs all UI/orchestration work locally and connects
+  directly to user-configured model bases, HTTP MCP servers, Rhai adapters, and
+  terminal WebSocket gateways. A local MCP server must run over HTTP; stdio rows
+  remain desktop-only. Browser CORS and mixed-content rules still apply.
+- The Diff pane no longer paints a placeholder label; repository sessions show
+  the actual working-tree diff, and switching back to Chat clears Git content
+  while keeping the tab.
+- `shell` now evaluates exec rules and can be sandboxed. The previous
+  unconfined behavior remains available only when the session selects
+  `sandbox = "off"` and the rule/approval policy allows the command.
+
 ## [0.1.2] - 2026-12-06
 
 A feature release that adds an embedded Linux browser and safer first-run
